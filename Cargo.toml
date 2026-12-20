@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/glass-ui", "crates/prayer-core"]
+members = ["crates/glass-ui", "crates/prayer-core", "xtask"]
 
 [workspace.package]
 edition = "2021"

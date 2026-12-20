@@ -1,0 +1,18 @@
+{
+  "id": "ca.ayesh.prayertimes",
+  "version": "0.1.0",
+  "vendor": "Mostafa Ayesh",
+  "type": "native",
+  "main": "prayer-times",
+  "title": "Prayer Times",
+  "appDescription": "Prayer times and iqamah from your masjid",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#071628",
+  "splashBackground": "splash.png",
+  "nativeLifeCycleInterfaceVersion": 2,
+  "handlesRelaunch": false,
+  "transparent": true,
+  "requiredMemory": 96,
+  "requiredPermissions": []
+}

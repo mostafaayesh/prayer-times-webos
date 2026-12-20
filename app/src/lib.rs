@@ -492,8 +492,19 @@ impl App {
         self.notify("Saved — refreshing");
     }
 
+    /// The launcher tags the Back button with LG's access-policy evdev code
+    /// instead of `KEY_BACK` once `_WEBOS_ACCESS_POLICY_KEYS_BACK` is claimed
+    /// (412 = 0x19C).
+    fn normalize_key(key: RemoteKey) -> RemoteKey {
+        match key {
+            RemoteKey::Unknown(412) => RemoteKey::Back,
+            other => other,
+        }
+    }
+
     /// Routes a remote key press. Returns true when the app should exit.
     fn handle_key(&mut self, key: RemoteKey) -> bool {
+        let key = Self::normalize_key(key);
         if self.editor.is_some() {
             match key {
                 RemoteKey::Back => self.finish_editor(true),
@@ -663,16 +674,46 @@ fn prepare_env() {
     }
 }
 
+fn probe_writable(path: &std::path::Path) -> bool {
+    if fs::create_dir_all(path).is_err() {
+        return false;
+    }
+    let probe = path.join(".prayer-times-write-test");
+    match fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&probe)
+    {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 /// The writable directory for settings and cache: `$PRAYER_TIMES_HOME`, else the
-/// directory of the executable (the install directory on the TV).
+/// directory of the executable when writable, else the TV's world-writable
+/// `/media/developer` area (the installed app directory is root-owned 0755 and
+/// rejects writes with EACCES), else `/tmp`.
 fn app_home() -> PathBuf {
     if let Some(home) = std::env::var_os("PRAYER_TIMES_HOME") {
         return PathBuf::from(home);
     }
-    std::env::current_exe()
+    let exe_home = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from("."))
+        .unwrap_or_else(|| PathBuf::from("."));
+    if probe_writable(&exe_home) {
+        return exe_home;
+    }
+    const TV_HOME: &str = "/media/developer/ca.ayesh.prayertimes";
+    let tv_home = PathBuf::from(TV_HOME);
+    if probe_writable(&tv_home) {
+        return tv_home;
+    }
+    PathBuf::from("/tmp/prayer-times-webos")
 }
 
 fn load_settings(path: &std::path::Path) -> Settings {
@@ -725,6 +766,12 @@ pub fn run() -> Result<(), String> {
     let cache_dir = config::cache_dir(&home);
     let _ = fs::create_dir_all(&home);
     let _ = fs::create_dir_all(&cache_dir);
+    trace(&format!(
+        "home={} settings={} cache={}",
+        home.display(),
+        config_path.display(),
+        cache_dir.display()
+    ));
     let settings = load_settings(&config_path);
     let snapshot = load_cache(&cache_dir).ok();
 

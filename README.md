@@ -65,14 +65,20 @@ then `cargo run -p xtask -- ipk` writes
 
 ## Status
 
-- `glass-ui`: renderer, liquid-glass theme, fonts/atlas, widgets, focus nav — host-tested and validated through the offscreen preview.
+- `glass-ui`: multi-pass liquid-glass renderer (blurred backdrop FBO, edge
+  refraction/dispersion, specular rims, grain; aurora ribbons, light rays, dot
+  grid scan, stars), gradient/shine text, gliding focus pill, fonts/atlas,
+  widgets, focus nav — host-tested and validated through the offscreen preview.
 - `prayer-core`: models, configurable sources, cache, local calculation, countdown — 48 tests green.
-- `prayer-times` app: Home, Settings (sources, methods, custom URLs, adjustments, timezone, format), About; first armv7 IPK built by CI (`ci` run `50682342309`). On-TV install and on-screen-keyboard editing are the next verification steps.
+- `prayer-times` app: liquid-glass Home, Settings (sources, methods, custom URLs, adjustments, timezone, format), About; armv7 IPK built by CI. On-TV verification of the v2 renderer and on-screen-keyboard editing is pending.
 
 ## Configuring sources
 
-Settings persist to `settings.json` beside the binary on the TV (or
-`$PRAYER_TIMES_CONFIG`), and the same file can be edited over SSH. The Settings
+Settings persist to `settings.json` in the writable app home: on the TV that is
+`/media/developer/ca.ayesh.prayertimes/settings.json` (the install directory is
+root-owned and not writable by the app), on a desktop the executable's
+directory, overridable with `$PRAYER_TIMES_HOME` / `$PRAYER_TIMES_CONFIG`. The
+same file can be edited over SSH. The Settings
 screen cycles Prayer times source (`Abu Huraira Center` / `Custom URL` /
 `Local calculation`), calculation method, madhab, iqamah source, store id,
 timezone, per-prayer minute adjustments and 12/24-hour format. Custom URLs and

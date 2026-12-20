@@ -144,6 +144,12 @@ the Settings focus pill), `Sheen`, `FadeUp`, `pulse`. Every GL entry point is
 resolved through the `Renderer::new_with` loader. The shaders are GLSL ES 1.00
 (no `texelFetch`, no integer ops, no float render targets).
 
+The visual language borrows ideas from React Bits (reactbits.dev, MIT):
+Glass Surface / Fluid Glass (blurred, refracting backdrop with rim dispersion),
+Aurora, Light Rays, Dot Grid/Grid Scan and Particles for the background, and
+Glare Hover / Shiny Text for the sheen; all effects are reimplemented natively
+in GLSL as no web/JS code is shipped.
+
 ## `prayer-core` contract
 
 - `model`: `PrayerTimes` (fajr, sunrise, dhuhr, asr, sunset, maghrib, isha,
@@ -205,9 +211,19 @@ the final check.
 ## Runtime details
 
 - `lib.rs` (shared with the preview tool) owns `App`/`run`; `main.rs` is the
-  thin entry point. Settings and cache live beside the binary
-  (`PRAYER_TIMES_HOME` overrides for local runs; `PRAYER_TIMES_CONFIG` selects
-  another settings file).
+  thin entry point. Settings and cache live in the writable app home chosen at
+  start: `$PRAYER_TIMES_HOME`, else the executable's directory when writable
+  (desktop/dev), else `/media/developer/ca.ayesh.prayertimes` on the TV (the
+  install directory is root-owned 0755 while the app runs as a per-app uid, so
+  writes there fail with EACCES), else `/tmp/prayer-times-webos`.
+  `PRAYER_TIMES_CONFIG` selects another settings file.
+- Remote input: the window claims `_WEBOS_ACCESS_POLICY_KEYS_BACK=true`, else
+  the compositor consumes Back and minimizes/exits the app. With the claim the
+  LG remote sends evdev 412 (0x19C); `webos-wayland` aliases it to
+  `RemoteKey::Back`. Back returns Home from Settings/About and exits on Home.
+- A diagnostics trace is appended to `$PRAYER_TIMES_TRACE`
+  (default `/tmp/prayer-times.log`): key events, window state changes, the
+  chosen home and settings path.
 - A background thread runs `prayer-core`'s `Service::refresh` (system `curl`);
   cached snapshots show immediately at start, then a toast reports
   fresh/stale. Periodic refresh every 15 minutes; source settings changes and

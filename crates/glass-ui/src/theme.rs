@@ -94,6 +94,8 @@ pub const DURATION_FADE_UP: f32 = 0.7;
 pub const DURATION_DIALOG_IN: f32 = 0.35;
 /// Background drift period, in seconds.
 pub const DRIFT_SECS: f32 = 7.0;
+/// Duration of a focus glide between two list positions, in seconds.
+pub const DURATION_GLIDE: f32 = 0.42;
 /// Periods of the three aurora blobs (cyan, amber, violet), in seconds.
 pub const AURORA_PERIODS: [f32; 3] = [26.0, 32.0, 38.0];
 /// Control points `[x1, y1, x2, y2]` of the standard `cubic-bezier(.22,1,.36,1)` curve.
@@ -173,39 +175,39 @@ impl Default for Theme {
     fn default() -> Self {
         let white = Color::hex(0xffffff);
         Self {
-            canvas: Color::hex(0x0a0a0a),
-            navy: Color::hex(0x071628),
+            canvas: Color::hex(0x03060c),
+            navy: Color::hex(0x0a1f3c),
             glass: GlassTokens {
-                fill: white.with_alpha(0.06),
-                border: white.with_alpha(0.12),
-                highlight: white.with_alpha(0.10),
+                fill: white.with_alpha(0.09),
+                border: white.with_alpha(0.22),
+                highlight: white.with_alpha(0.80),
                 shadow: Shadow {
-                    offset_y: 12.0,
-                    blur: 40.0,
-                    color: Color::hex(0x000000).with_alpha(0.35),
+                    offset_y: 10.0,
+                    blur: 44.0,
+                    color: Color::hex(0x000000).with_alpha(0.30),
                 },
             },
             glass_deep: GlassTokens {
-                fill: Color::hex(0x0a0a0a).with_alpha(0.55),
-                border: white.with_alpha(0.14),
-                highlight: white.with_alpha(0.12),
+                fill: Color::hex(0x05080f).with_alpha(0.50),
+                border: white.with_alpha(0.20),
+                highlight: white.with_alpha(0.85),
                 shadow: Shadow {
-                    offset_y: 24.0,
-                    blur: 80.0,
-                    color: Color::hex(0x000000).with_alpha(0.6),
+                    offset_y: 18.0,
+                    blur: 84.0,
+                    color: Color::hex(0x000000).with_alpha(0.50),
                 },
             },
-            sheen: white.with_alpha(0.09),
-            spotlight: white.with_alpha(0.09),
+            sheen: white.with_alpha(0.10),
+            spotlight: white.with_alpha(0.08),
             focus: Color::hex(0xf4d982),
             accent: Color::hex(0xd4a843),
             accent_light: Color::hex(0xf4d982),
             ink: Color::hex(0x071628),
             text: white,
-            text_muted: white.with_alpha(0.62),
-            aurora_cyan: Color::hex(0x38bdf8).with_alpha(0.24),
-            aurora_amber: Color::hex(0xfb923c).with_alpha(0.18),
-            aurora_violet: Color::hex(0xa78bfa).with_alpha(0.18),
+            text_muted: white.with_alpha(0.66),
+            aurora_cyan: Color::hex(0x38bdf8).with_alpha(0.22),
+            aurora_amber: Color::hex(0xfb923c).with_alpha(0.12),
+            aurora_violet: Color::hex(0x8b7cf6).with_alpha(0.20),
         }
     }
 }
@@ -255,10 +257,10 @@ mod tests {
     #[test]
     fn default_theme_matches_tokens() {
         let t = Theme::default();
-        assert!(close(t.glass.fill.a, 0.06));
-        assert!(close(t.glass.border.a, 0.12));
-        assert!(close(t.glass_deep.fill.a, 0.55));
-        assert!(close(t.glass_deep.shadow.blur, 80.0));
+        assert!(close(t.glass.fill.a, 0.09));
+        assert!(close(t.glass.border.a, 0.22));
+        assert!(close(t.glass_deep.fill.a, 0.50));
+        assert!(close(t.glass_deep.shadow.blur, 84.0));
         assert_eq!(t.focus, Color::hex(0xf4d982));
     }
 

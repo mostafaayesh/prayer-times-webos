@@ -4,7 +4,7 @@
 
 use std::f32::consts::TAU;
 
-use crate::theme::{DURATION_FADE_UP, DURATION_SHEEN, EASE_STANDARD};
+use crate::theme::{DURATION_FADE_UP, DURATION_GLIDE, DURATION_SHEEN, EASE_STANDARD};
 
 /// Exponential ease-out: fast start, long settle. `0` at `t <= 0`, `1` at `t >= 1`.
 pub fn ease_out_expo(t: f32) -> f32 {
@@ -143,6 +143,45 @@ pub fn pulse(time_secs: f32, hz: f32) -> f32 {
     0.5 + 0.5 * (TAU * hz * time_secs).sin()
 }
 
+/// A value that glides to a new target over [`DURATION_GLIDE`] seconds, eased with
+/// the standard curve. It is driven by an absolute clock, so it needs no per-frame
+/// state: call [`Glide::retarget`] when the target changes and [`Glide::value`]
+/// every frame. Used for the liquid focus pill that slides between rows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glide {
+    from: f32,
+    to: f32,
+    start: f32,
+}
+
+impl Glide {
+    /// A glide that rests at `value`.
+    pub const fn new(value: f32) -> Self {
+        Self {
+            from: value,
+            to: value,
+            start: 0.0,
+        }
+    }
+
+    /// Value at absolute time `now_secs`.
+    pub fn value(&self, now_secs: f32) -> f32 {
+        let t = ((now_secs - self.start) / DURATION_GLIDE).clamp(0.0, 1.0);
+        self.from + (self.to - self.from) * ease_standard(t)
+    }
+
+    /// Start gliding towards `to` from wherever the glide is at `now_secs`.
+    /// Retargeting to the current target is a no-op, so it is safe every frame.
+    pub fn retarget(&mut self, to: f32, now_secs: f32) {
+        if (to - self.to).abs() < 1e-4 {
+            return;
+        }
+        self.from = self.value(now_secs);
+        self.to = to;
+        self.start = now_secs;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +230,19 @@ mod tests {
         assert!(fade.is_done());
         assert!(close(fade.opacity(), 1.0));
         assert!(close(fade.offset(24.0), 0.0));
+    }
+
+    #[test]
+    fn glide_rests_then_eases_to_target() {
+        let mut glide = Glide::new(10.0);
+        assert_eq!(glide.value(5.0), 10.0);
+        glide.retarget(50.0, 5.0);
+        assert_eq!(glide.value(5.0), 10.0);
+        let mid = glide.value(5.0 + DURATION_GLIDE / 2.0);
+        assert!(mid > 10.0 && mid < 50.0, "mid-glide value {mid}");
+        assert!(close(glide.value(5.0 + DURATION_GLIDE), 50.0));
+        glide.retarget(50.0, 9.0);
+        assert!(close(glide.value(9.0), 50.0));
     }
 
     #[test]

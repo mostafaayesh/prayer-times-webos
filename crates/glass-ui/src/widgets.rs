@@ -14,8 +14,8 @@ use crate::geometry::Rect;
 use crate::render::{GlassVariant, PanelStyle, Renderer};
 use crate::text::TextStyle;
 use crate::theme::{
-    Theme, FOCUS_RING_WIDTH, RADIUS_LG, RADIUS_MD, RADIUS_SM, SPACE_LG, SPACE_MD, TYPE_BODY,
-    TYPE_CAPTION, TYPE_LABEL, TYPE_TITLE,
+    Theme, FOCUS_RING_WIDTH, RADIUS_LG, RADIUS_MD, RADIUS_SM, SPACE_LG, SPACE_MD, SPACE_SM,
+    TYPE_BODY, TYPE_CAPTION, TYPE_LABEL, TYPE_TITLE,
 };
 
 /// Glass card with the standard radius. When `focused`, a focus ring is drawn
@@ -76,6 +76,42 @@ pub fn pill(
 ) {
     renderer.fill_rounded(rect, rect.h * 0.5, color.with_alpha(0.18));
     renderer.text_centered(rect, label, style, color);
+}
+
+/// Key hint: a small glass capsule with the key in gold and its action after it,
+/// for example `Up/Down` then `Move`. Draws at `(x, y)` and returns the width.
+pub fn key_hint(
+    renderer: &mut Renderer,
+    theme: &Theme,
+    x: f32,
+    y: f32,
+    key: &str,
+    action: &str,
+) -> f32 {
+    const HEIGHT: f32 = 36.0;
+    let key_w = renderer.measure_text(key, &TYPE_CAPTION).0;
+    let action_w = renderer.measure_text(action, &TYPE_CAPTION).0;
+    let width = key_w + action_w + SPACE_LG * 2.0 + SPACE_SM;
+    let rect = Rect::new(x, y, width, HEIGHT);
+    renderer.panel(
+        rect,
+        HEIGHT * 0.5,
+        PanelStyle {
+            variant: GlassVariant::Glass,
+            sheen: 0.0,
+            spotlight: None,
+        },
+    );
+    let key_rect = Rect::new(x + SPACE_LG * 0.5, y, key_w + SPACE_SM, HEIGHT);
+    renderer.text_centered(key_rect, key, &TYPE_CAPTION, theme.accent_light);
+    let action_rect = Rect::new(
+        x + SPACE_LG * 0.5 + key_w + SPACE_SM,
+        y,
+        action_w + SPACE_SM,
+        HEIGHT,
+    );
+    renderer.text_centered(action_rect, action, &TYPE_CAPTION, theme.text_muted);
+    width
 }
 
 /// Row with `label` on the left and `value` right-aligned. A focused row is a glass

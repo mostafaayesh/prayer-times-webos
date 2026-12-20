@@ -640,6 +640,16 @@ fn madhab_name(madhab: Madhab) -> &'static str {
     }
 }
 
+/// Appends one diagnostic line to `$PRAYER_TIMES_TRACE` (default `/tmp/prayer-times.log`).
+fn trace(message: &str) {
+    use std::io::Write;
+    let path =
+        std::env::var("PRAYER_TIMES_TRACE").unwrap_or_else(|_| "/tmp/prayer-times.log".to_owned());
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
 /// The launcher may omit the Wayland environment; default to the TV's compositor socket.
 fn prepare_env() {
     let runtime_ok = std::env::var_os("XDG_RUNTIME_DIR")
@@ -782,6 +792,7 @@ pub fn run() -> Result<(), String> {
             .poll_event()
             .map_err(|error| format!("poll events: {error}"))?
         {
+            trace(&format!("window event {event:?}"));
             match event {
                 WindowEvent::Close => quit = true,
                 WindowEvent::StateChanged(state) => eprintln!("window state: {state}"),
@@ -793,25 +804,30 @@ pub fn run() -> Result<(), String> {
             }
         }
         if quit {
+            trace("quit: window close event");
             break;
         }
 
-        let keys: Vec<RemoteKey> = connection
-            .take_key_events()
-            .into_iter()
-            .filter(|event| event.state == KeyState::Pressed)
-            .map(|event| event.key)
-            .collect();
-        for key in keys {
+        for event in connection.take_key_events() {
+            trace(&format!(
+                "key raw={} key={:?} state={:?}",
+                event.raw, event.key, event.state
+            ));
+            if event.state != KeyState::Pressed {
+                continue;
+            }
+            let key = event.key;
             if app.editor.is_some() {
                 app.handle_key(key);
                 dirty = true;
                 continue;
             }
             if app.handle_key(key) {
+                trace(&format!("quit: key {key:?} on {:?}", app.screen));
                 quit = true;
                 break;
             }
+            trace(&format!("after {key:?}: screen {:?}", app.screen));
             dirty = true;
         }
         if quit {

@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  host:
+    name: host checks (x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust
+        run: rustup show
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Docs
+        run: cargo doc --workspace --no-deps
+
+  tv:
+    name: armv7 webOS build + ipk (arm64)
+    # The webosbrew NDK is published for linux-aarch64 only.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust
+        run: rustup show
+
+      - name: Fetch webOS NDK
+        run: |
+          NDK_VERSION=webos-d7ed7ee.6
+          NDK_ARCHIVE=arm-webos-linux-gnueabi_sdk-buildroot_linux-aarch64.tar.bz2
+          curl -fsSL -o /tmp/ndk.tar.bz2 "https://github.com/webosbrew/native-toolchain/releases/download/$NDK_VERSION/$NDK_ARCHIVE"
+          echo "45a2d12ff557457d92cde4fddaa77a6f1090fca03adc43bb74397e5e0c379501  /tmp/ndk.tar.bz2" | sha256sum -c -
+          mkdir -p "$HOME/webos-ndk"
+          tar -xjf /tmp/ndk.tar.bz2 -C "$HOME/webos-ndk"
+          (cd "$HOME/webos-ndk/arm-webos-linux-gnueabi_sdk-buildroot" && sh relocate-sdk.sh)
+
+      - name: Build armv7 binary
+        run: |
+          SDK="$HOME/webos-ndk/arm-webos-linux-gnueabi_sdk-buildroot"
+          export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABI_LINKER="$SDK/bin/arm-webos-linux-gnueabi-gcc"
+          cargo build --release --target armv7-unknown-linux-gnueabi -p prayer-times --bin prayer-times
+
+      - name: Package IPK
+        run: cargo run -p xtask -- ipk
+
+      - name: Check the package
+        run: |
+          file target/armv7-unknown-linux-gnueabi/release/prayer-times
+          file target/armv7-unknown-linux-gnueabi/release/prayer-times | grep -q 'ELF 32-bit LSB .*ARM'
+          ls -la target/ipk/*.ipk
+
+      - name: Upload IPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: prayer-times-armv7-ipk
+          path: target/ipk/*.ipk
+          if-no-files-found: error

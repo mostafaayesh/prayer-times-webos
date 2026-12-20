@@ -322,6 +322,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "prayer-times"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "glass-ui",
+ "prayer-core",
+ "serde_json",
+ "webos-wayland",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

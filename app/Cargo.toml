@@ -1,0 +1,24 @@
+[package]
+name = "prayer-times"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Prayer times and iqamah app for LG webOS TVs"
+
+[[bin]]
+name = "prayer-times"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono-tz = "0.10"
+glass-ui = { path = "../crates/glass-ui" }
+prayer-core = { path = "../crates/prayer-core" }
+serde_json = "1"
+webos-wayland = { git = "https://github.com/mostafaayesh/webos-wayland.git", rev = "37505f35fcd06ec4a0031534b0fcba8be1d2ac49" }
+
+[lints]
+workspace = true

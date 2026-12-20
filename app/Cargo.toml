@@ -26,7 +26,7 @@ chrono-tz = "0.10"
 glass-ui = { path = "../crates/glass-ui" }
 prayer-core = { path = "../crates/prayer-core" }
 serde_json = "1"
-webos-wayland = { git = "https://github.com/mostafaayesh/webos-wayland.git", rev = "37505f35fcd06ec4a0031534b0fcba8be1d2ac49" }
+webos-wayland = { git = "https://github.com/mostafaayesh/webos-wayland.git", rev = "d660010cbda7c6137028e0c83f279b1a4b083b16" }
 
 [target.'cfg(not(target_arch = "arm"))'.dependencies]
 png = "0.17"

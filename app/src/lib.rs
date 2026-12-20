@@ -492,19 +492,8 @@ impl App {
         self.notify("Saved — refreshing");
     }
 
-    /// The launcher tags the Back button with LG's access-policy evdev code
-    /// instead of `KEY_BACK` once `_WEBOS_ACCESS_POLICY_KEYS_BACK` is claimed
-    /// (412 = 0x19C).
-    fn normalize_key(key: RemoteKey) -> RemoteKey {
-        match key {
-            RemoteKey::Unknown(412) => RemoteKey::Back,
-            other => other,
-        }
-    }
-
     /// Routes a remote key press. Returns true when the app should exit.
     fn handle_key(&mut self, key: RemoteKey) -> bool {
-        let key = Self::normalize_key(key);
         if self.editor.is_some() {
             match key {
                 RemoteKey::Back => self.finish_editor(true),

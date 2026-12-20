@@ -13,7 +13,7 @@ name = "glass_ui"
 path = "src/lib.rs"
 
 [dependencies]
-webos-wayland = { git = "https://github.com/mostafaayesh/webos-wayland.git", rev = "37505f35fcd06ec4a0031534b0fcba8be1d2ac49" }
+webos-wayland = { git = "https://github.com/mostafaayesh/webos-wayland.git", rev = "d660010cbda7c6137028e0c83f279b1a4b083b16" }
 fontdue = "0.9"
 
 [lints]

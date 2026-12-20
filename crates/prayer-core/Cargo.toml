@@ -1,0 +1,22 @@
+[package]
+name = "prayer-core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Prayer times and iqamah data layer: configurable sources, caching, schedules and local calculation"
+
+[lib]
+name = "prayer_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+chrono-tz = "0.10"
+
+[lints]
+workspace = true

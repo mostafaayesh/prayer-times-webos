@@ -1,0 +1,21 @@
+[package]
+name = "glass-ui"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Liquid-glass component library and GLES2 renderer for native Rust webOS TV apps"
+
+[lib]
+name = "glass_ui"
+path = "src/lib.rs"
+
+[dependencies]
+webos-wayland = { git = "https://github.com/mostafaayesh/webos-wayland.git", rev = "37505f35fcd06ec4a0031534b0fcba8be1d2ac49" }
+fontdue = "0.9"
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

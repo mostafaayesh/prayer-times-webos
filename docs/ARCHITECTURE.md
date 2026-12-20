@@ -1,0 +1,165 @@
+# Architecture
+
+## Product
+
+A webOS TV app that displays prayer times and the local masjid's iqamah times,
+with a setting for where each comes from. First provider:
+[abuhuraira.org](https://abuhuraira.org) (Abu Huraira Center, North York,
+Toronto).
+
+Screens:
+
+1. **Home** — header with masjid name, Hijri + Gregorian date and timezone;
+   "Next prayer" hero glass card with countdown; a row of five prayer cards
+   (Fajr, Dhuhr, Asr, Maghrib, Isha) each showing the athan (computed) time and
+   the iqamah time; Jumu'ah card (1st/2nd athan + iqamah, khateeb); footer with
+   source name, last refresh and stale/offline state.
+2. **Settings** — selectable rows driven by the remote:
+   - Prayer times source: `Abu Huraira Center` / `Local calculation` / `Custom URL`
+   - Calculation method (local): Muslim World League, ISNA, Egyptian, Umm al-Qura, Karachi
+   - Madhab (local): Shafi / Hanafi
+   - Iqamah source: `Abu Huraira Center` / `Custom URL`
+   - Custom URLs (text fields; on-screen keyboard via `webos_wayland::TextInput`)
+   - Per-prayer adjustments: Fajr, Dhuhr, Asr, Maghrib, Isha (± minutes)
+   - Time format: 12-hour / 24-hour
+   - Store id (iqamah): default `muslimoon`
+   All values persist in `settings.json`.
+3. **About** — data sources, licenses.
+
+## Platform
+
+- `webos-wayland` (pinned full rev in `Cargo.toml`): `Connection` + fullscreen
+  `Window`, `GlContext` (EGL + GLES2 over `wl_egl_window`), `RemoteKey` events,
+  `TextInput` (OSK), frame callbacks for pacing.
+- No SDL, no C shim, no JS. The app links no GL library: every GL entry point is
+  resolved through `GlContext::proc_address` (dlopen `libEGL` inside
+  `webos-wayland`); only glibc is linked.
+- The TV NDK's glibc 2.12 lacks `getauxval`; the app carries the same
+  `/proc/self/auxv` fallback as webos-wayland's examples.
+- App id `ca.ayesh.prayertimes`, installed under
+  `/media/developer/apps/usr/palm/applications/ca.ayesh.prayertimes`.
+- Wayland environment: the launcher may omit `XDG_RUNTIME_DIR` /
+  `WAYLAND_DISPLAY`; the app defaults them to `/tmp/xdg` + `wayland-0` (the same
+  fix as nuvio-rs).
+
+## Component library decision
+
+**We build our own**: `crates/glass-ui`, a reusable, app-agnostic crate (no
+prayer-specific concepts) for native Rust webOS TV interfaces.
+
+Why not an existing library (checked against what this TV exposes — GLES 2.0 on
+Mali, no `xdg-shell`, no Vulkan, no X11):
+
+- `egui` / `iced` / `gpui` need winit/`xdg-shell` or wgpu/GLES3; none has a
+  `wl_webos_shell` backend and none runs on GLES2-only.
+- `slint-webos` / `gpui-webos` sit on SDL-webOS and carry their own runtime;
+  they do not use `webos-wayland` and would replace the whole platform stack.
+- `nuvio_gfx` is the vendored Nuvio engine's renderer (GPL, internal API) —
+  wrong coupling for a reusable crate.
+
+`glass-ui` stays small and dependency-light because the platform is exactly
+one renderer target: a single GLES2 2D renderer (rounded rectangles, gradients,
+glass panels, glyph atlas text, aurora background, sheen/spotlight) plus a
+retained-mode component layer and remote-key focus model. Fonts:
+`fontdue` rasterisation into a texture atlas; bundled OFL fonts.
+
+## Liquid-glass theme (from `../ayesh-solid/src/App.css`)
+
+Tokens mirrored from ayesh-solid, on the prayer app's deep-navy canvas:
+
+| Token | Value |
+| --- | --- |
+| Canvas | `#0a0a0a` base; app blends a deep navy radial (`#071628` → `#0a0a0a`) |
+| Aurora bands | three soft radial blobs, blurred: cyan `rgba(56,189,248,.24)`, amber `rgba(251,146,60,.18)`, violet `rgba(167,139,250,.18)`; slow sway (26/32/38 s) |
+| `.glass` | fill `rgba(255,255,255,.06)`, 1 px border `rgba(255,255,255,.12)`, inset top highlight `rgba(255,255,255,.10)`, shadow `0 12px 40px rgba(0,0,0,.35)` |
+| `.glass-deep` | fill `rgba(10,10,10,.55)`, border `rgba(255,255,255,.14)`, inset highlight `.12`, shadow `0 24px 80px rgba(0,0,0,.6)` |
+| `.glass-sheen` | diagonal white sheen (`transparent 30% → white/9% 45% → transparent 60%`) sweeping on focus/hover, 0.9 s `cubic-bezier(.22,1,.36,1)` |
+| `.spotlight` | radial `240 px` white/9% at the focused element's pointer/local position |
+| Focus ring | 2 px `#f4d982` (brand gold) outer ring + glow |
+| Motion | fade-up 0.7 s, dialog-in 0.35 s, drift 7 s, easing `cubic-bezier(.22,1,.36,1)` |
+| Accent | brand gold `#d4a843` / `#f4d982`, navy ink `#071628` |
+
+## `glass-ui` contract
+
+Coordinate space is the 1920×1080 TV surface (logical pixels; the renderer
+scales to the real drawable if different). Public items documented; crate is
+strict clippy (`-D warnings`) and has `#![warn(missing_docs)]`.
+
+- `theme`: `Color { r,g,b,a }` (helpers `hex`, `alpha`, `lerp`), `Theme` with
+  the tokens above, spacing/radius type scale (`RADIUS_SM/MD/LG`, text styles).
+- `render::Renderer`:
+  - `new(gl: &webos_wayland::GlContext, width: i32, height: i32) -> Result<Self, String>`
+  - `resize(&mut self, width, height)`
+  - `begin_frame(&mut self, time_secs: f32)` — clears and draws the animated
+    aurora/navy backdrop.
+  - `panel(&mut self, rect, radius, style: PanelStyle)` — glass/deep glass
+    panels: translucent fill, border, top inset highlight, soft shadow, optional
+    sheen offset and spotlight position.
+  - `fill_rect / fill_rounded(&mut self, rect, radius, color)` — primitive
+    fills (SDF rounded quad shader).
+  - `text(&mut self, x, y, text, style: &TextStyle, color) -> f32` (returns
+    advance width), `text_in(&mut self, rect, align, ...)`,
+    `measure_text(&self, text, style) -> (f32, f32)`.
+  - `finish_frame(&mut self)` (draws batched geometry; the app calls
+    `GlContext::swap_buffers`).
+  - All GL function pointers loaded via `gl.proc_address(name)`.
+- `text`: fontdue atlas with bundled fonts (Poppins Regular/Medium/SemiBold/
+  Bold, Amiri Regular for Arabic), `TextStyle { size, weight }`.
+- `input`: `NavKey { Up, Down, Left, Right, Ok, Back, Other }`,
+  `NavKey::from_remote(webos_wayland::RemoteKey)`, and `FocusList` (index +
+  len, `handle(NavKey) -> ListAction { Moved, Activated, Cancelled, None }`,
+  wraps at ends; Left/Right also move horizontally in rows).
+- `widgets`: reusable drawing components (`glass_card`, `focus_ring`,
+  `pill`, `icon_button`, `header`, `setting_row`, `value_stepper`, `toast`).
+- `motion`: `ease_out_expo`, `Ease`, `Sheen` (0→1 progress over 0.9 s),
+  `pulse`.
+
+## `prayer-core` contract
+
+- `model`: `PrayerTimes` (fajr, sunrise, dhuhr, asr, sunset, maghrib, isha,
+  imsak, midnight, first_third, last_third as `"HH:MM"` 24h strings plus
+  helpers), `HijriDate`, `IqamahTable` (all abuhuraira fields: athan/iqamah per
+  prayer, maghrib "+N mins"/"Sunset" resolution, jummah 1/2), `DaySchedule`
+  (resolved times for a date, next-prayer query given `now`), `Prayer` enum.
+- `config`: `Settings` (serde JSON) with `PrayerSource` (`AbuHuraira` |
+  `Custom { url }` | `Local { method, madhab }`), `IqamahSource`
+  (`AbuHuraira` | `Custom { url }` | `FixedOffsets`), `store_id`,
+  `adjustments: [i32; 5]`, `use_24h: bool`, `timezone: String`; defaults match
+  abuhuraira; `Settings::load(path)` / `save(path)`; tolerant of partial/
+  missing files; validation.
+- `calc`: local astronomical prayer-time calculation (method angles + madhab +
+  high-latitude handling), tested against the abuhuraira timings for Toronto
+  as sanity references (tolerance documented).
+- `source`: `Fetcher` trait (`get(&self, url) -> Result<String, SourceError>`),
+  `CurlFetcher` (runs the TV's `/usr/bin/curl`; no TLS stack in the binary),
+  `FixtureFetcher`; parsers for `prayers-cached` (array, select by store id),
+  `prayer-times-cached` (timings + hijri), `org-settings` (timezone fallback);
+  `Service::refresh(&Settings, &dyn Fetcher, cache_dir) -> Result<Snapshot,
+  SourceError>`: fetch, parse, cache raw JSON to `cache_dir`, return snapshot;
+  on fetch failure fall back to the cache marked `stale: true`.
+- `time`: parse `"HH:MM"` and `"h:mm AM/PM"`, timezone-aware now via
+  `chrono-tz`, countdown formatting (`1h 23m`, `<1m`), next-prayer selection
+  (after Isha → next day Fajr; Jumu'ah on Friday for Dhuhr display).
+
+## App flow
+
+- `main`: `prepare_env`, `Connection::connect`, fullscreen `Window` (title
+  "Prayer Times", app id from `APPID` or `ca.ayesh.prayertimes`), `GlContext`,
+  load `Settings` + cached snapshot, spawn refresh (curled in background thread
+  or on the loop with a simple worker), event loop: poll Wayland + remote keys,
+  tick animations, draw current screen with `glass-ui`, swap on change (and
+  on animation frames), sleep/pacing via frame callbacks.
+- Refresh: at start (cached data shown immediately), every 15 minutes, and
+  after settings changes.
+- Remote: Up/Down/Left/Right move focus, Ok activates, Back returns from
+  Settings/About or exits on Home. Home button is compositor-handled.
+
+## Milestones
+
+- **M0** scaffold, docs, CI.
+- **M1** `glass-ui` renderer + theme + components (host-tested layout/math;
+  TV visual verification pending).
+- **M2** `prayer-core` sources/config/calc/cache with fixture tests.
+- **M3** app screen Home + Settings + About, wired to both crates; CI builds
+  armv7 IPK; on-TV install.
+- **M4** OSK text editing for custom URLs; on-TV polish.

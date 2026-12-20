@@ -1,0 +1,12 @@
+# armv7 codegen for LG webOS TVs (the same flags nuvio-rs uses on this target).
+# Keep them in the target table instead of RUSTFLAGS: an env var replaces the
+# whole list instead of extending it.
+[target.armv7-unknown-linux-gnueabi]
+rustflags = [
+    "-C",
+    "target-cpu=cortex-a9",
+    "-C",
+    "target-feature=-neon,-soft-float",
+    "-C",
+    "force-frame-pointers=yes",
+]

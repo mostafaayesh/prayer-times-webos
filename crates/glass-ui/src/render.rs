@@ -89,9 +89,11 @@ macro_rules! gl_table {
         }
 
         impl Gl {
-            fn load(gl: &GlContext<'_>) -> Result<Self, String> {
+            fn load(
+                loader: &dyn Fn(&str) -> Result<*mut c_void, String>,
+            ) -> Result<Self, String> {
                 Ok(Self {
-                    $($field: load_proc(gl, $sym)?,)*
+                    $($field: load_proc(loader, $sym)?,)*
                 })
             }
         }
@@ -137,10 +139,11 @@ gl_table! {
     draw_arrays: GlDrawArrays = "glDrawArrays",
 }
 
-fn load_proc<T: Copy>(gl: &GlContext<'_>, name: &str) -> Result<T, String> {
-    let pointer = gl
-        .proc_address(name)
-        .map_err(|err| format!("{name}: {err}"))?;
+fn load_proc<T: Copy>(
+    loader: &dyn Fn(&str) -> Result<*mut c_void, String>,
+    name: &str,
+) -> Result<T, String> {
+    let pointer = loader(name).map_err(|err| format!("{name}: {err}"))?;
     if mem::size_of::<T>() != mem::size_of::<*mut c_void>() {
         return Err(format!("{name}: function pointer size mismatch"));
     }
@@ -358,7 +361,21 @@ impl Renderer {
     /// `width` and `height` are the drawable size in pixels; the design space is
     /// always [`DESIGN_WIDTH`] x [`DESIGN_HEIGHT`].
     pub fn new(gl: &GlContext<'_>, width: i32, height: i32) -> Result<Self, String> {
-        let table = Gl::load(gl)?;
+        Self::new_with(
+            &|name| gl.proc_address(name).map_err(|error| error.to_string()),
+            width,
+            height,
+        )
+    }
+
+    /// Like [`Renderer::new`], but resolves GL entry points through any loader (for
+    /// example an offscreen EGL context in a host preview tool).
+    pub fn new_with(
+        loader: &dyn Fn(&str) -> Result<*mut c_void, String>,
+        width: i32,
+        height: i32,
+    ) -> Result<Self, String> {
+        let table = Gl::load(loader)?;
         let fonts = Fonts::load()?;
         let vertex = compile(&table, GL_VERTEX_SHADER, VERTEX_SHADER)?;
         let background = link(

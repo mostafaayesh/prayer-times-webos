@@ -3,8 +3,8 @@
 //! An .ipk is a common-format `ar` archive whose members are, in order:
 //!   debian-binary   "2.0\n"
 //!   control.tar.gz  ./control, the package metadata (opkg reads Installed-Size before unpacking)
-//!   data.tar.gz     the payload under usr/palm/applications/<id>/, plus
-//!                   usr/palm/packages/<id>/packageinfo.json (the app ids the package owns)
+//!   data.tar.gz     the payload under `usr/palm/applications/<id>/`, plus
+//!                   `usr/palm/packages/<id>/packageinfo.json` (the app ids the package owns)
 //! The member names are bare (LG's installer looks them up verbatim, GNU ar appends "/").
 //! Two builds of one commit are byte-identical: fixed mtime, root owner, sorted entries and
 //! `gzip -n`. Mirrors nuvio-rs's xtask ipk packer.

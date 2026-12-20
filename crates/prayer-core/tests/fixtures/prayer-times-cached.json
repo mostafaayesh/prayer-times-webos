@@ -1,0 +1,27 @@
+{
+  "timings": {
+    "Fajr": "06:20",
+    "Sunrise": "07:47",
+    "Dhuhr": "12:15",
+    "Asr": "14:26",
+    "Sunset": "16:43",
+    "Maghrib": "16:43",
+    "Isha": "18:10",
+    "Imsak": "06:10",
+    "Midnight": "00:15",
+    "Firstthird": "21:45",
+    "Lastthird": "02:46"
+  },
+  "hijri": {
+    "date": "11-07-1448",
+    "format": "DD-MM-YYYY",
+    "day": "11",
+    "weekday": { "en": "Al Ahad", "ar": "الأحد" },
+    "month": { "number": 7, "en": "Rajab", "ar": "رجب", "days": 30 },
+    "year": "1448",
+    "designation": { "abbreviated": "AH", "expanded": "Anno Hegirae" },
+    "holidays": [],
+    "adjustedHolidays": [],
+    "method": "HJCoSA"
+  }
+}

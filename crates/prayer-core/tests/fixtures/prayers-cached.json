@@ -1,0 +1,25 @@
+[
+  {
+    "id": "muslimoon",
+    "storeId": "muslimoon",
+    "fajrAthan": "6:30 AM",
+    "fajrIqamah": "6:45 AM",
+    "dhuhrAthan": "12:30 PM",
+    "dhuhrIqamah": "12:45 PM",
+    "asrAthan": "3:15 PM",
+    "asrIqamah": "3:30 PM",
+    "maghribAthan": "Sunset",
+    "maghribIqamah": "+10 mins",
+    "ishaAthan": "7:45 PM",
+    "ishaIqamah": "8:00 PM",
+    "jummahAthan": "12:30 PM",
+    "jummahIqamah": "1:00 PM",
+    "jummahKhateeb": "",
+    "jummah1Athan": "12:30 PM",
+    "jummah1Iqamah": "1:00 PM",
+    "jummah2Athan": "1:40 PM",
+    "jummah2Iqamah": "2:05 PM",
+    "createdAt": "2026-12-20T00:00:00.197Z",
+    "updatedAt": "2026-12-20T00:00:00.197Z"
+  }
+]

@@ -740,7 +740,10 @@ pub fn run() -> Result<(), String> {
         .create_window(
             WindowOptions::new(app_id)
                 .title("Prayer Times")
-                .fullscreen(true),
+                .fullscreen(true)
+                // Without this the compositor consumes Back itself and minimizes/exits the app
+                // instead of delivering KEY_BACK to us (SDL-webOS sets the same property).
+                .property("_WEBOS_ACCESS_POLICY_KEYS_BACK", "true"),
         )
         .map_err(|error| format!("create window: {error}"))?;
     connection

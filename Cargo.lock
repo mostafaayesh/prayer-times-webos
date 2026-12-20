@@ -170,7 +170,6 @@ name = "glass-ui"
 version = "0.1.0"
 dependencies = [
  "fontdue",
- "serde",
  "webos-wayland",
 ]
 

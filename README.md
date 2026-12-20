@@ -40,14 +40,43 @@ Nothing is hard-wired to one provider:
 Architecture, component-library decision and interfaces: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Data source schemas: [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md).
 
-## Build
+## Build and preview
 
 ```sh
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+On a Linux desktop with Mesa (EGL + GLES2), the `preview` binary renders any
+screen offscreen into a PNG with the same renderer and live `prayer-core`
+snapshot the TV uses — no display server needed:
+
+```sh
+cargo run -p prayer-times --bin preview -- --screen home --out home.png --at "2026-12-20 15:20"
+cargo run -p prayer-times --bin preview -- --screen settings --focus 4 --out settings.png
+cargo run -p prayer-times --bin preview -- --screen about --out about.png
+```
+
 The TV target is `armv7-unknown-linux-gnueabi` with the webosbrew NDK, built on
-GitHub Actions `ubuntu-24.04-arm` (the NDK has no x86_64 Linux asset).
+GitHub Actions `ubuntu-24.04-arm` (the NDK has no x86_64 Linux asset):
+`cargo build --release --target armv7-unknown-linux-gnueabi -p prayer-times --bin prayer-times`
+then `cargo run -p xtask -- ipk` writes
+`target/ipk/ca.ayesh.prayertimes_<version>_arm.ipk`.
+
+## Status
+
+- `glass-ui`: renderer, liquid-glass theme, fonts/atlas, widgets, focus nav — host-tested and validated through the offscreen preview.
+- `prayer-core`: models, configurable sources, cache, local calculation, countdown — 48 tests green.
+- `prayer-times` app: Home, Settings (sources, methods, custom URLs, adjustments, timezone, format), About; first armv7 IPK built by CI (`ci` run `50682342309`). On-TV install and on-screen-keyboard editing are the next verification steps.
+
+## Configuring sources
+
+Settings persist to `settings.json` beside the binary on the TV (or
+`$PRAYER_TIMES_CONFIG`), and the same file can be edited over SSH. The Settings
+screen cycles Prayer times source (`Abu Huraira Center` / `Custom URL` /
+`Local calculation`), calculation method, madhab, iqamah source, store id,
+timezone, per-prayer minute adjustments and 12/24-hour format. Custom URLs and
+text fields open the webOS on-screen keyboard (hardware digits/backspace also
+work as a fallback).
 
 License: MIT. Bundled fonts are SIL OFL 1.1 (see `docs/PROVENANCE.md`).

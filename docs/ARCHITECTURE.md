@@ -156,10 +156,38 @@ strict clippy (`-D warnings`) and has `#![warn(missing_docs)]`.
 
 ## Milestones
 
-- **M0** scaffold, docs, CI.
-- **M1** `glass-ui` renderer + theme + components (host-tested layout/math;
-  TV visual verification pending).
-- **M2** `prayer-core` sources/config/calc/cache with fixture tests.
-- **M3** app screen Home + Settings + About, wired to both crates; CI builds
-  armv7 IPK; on-TV install.
-- **M4** OSK text editing for custom URLs; on-TV polish.
+- **M0** scaffold, docs, CI. Done (`9406c61`, `9a43727`, `2530921`).
+- **M1** `glass-ui` renderer + theme + components. Done (`bfb9cc5`, `55681ab`); 29 tests, shader/GLES2 validated offscreen via Mesa EGL (preview PNGs).
+- **M2** `prayer-core` sources/config/calc/cache with fixture tests. Done (`ffdee8e`); 42 unit + 6 fixture tests.
+- **M3** app Home + Settings + About wired to both crates; CI builds armv7 IPK. Done (`c93c771`, CI `50682342309` green in 3m + host), preview tool (`app/src/bin/preview.rs`) renders every screen offscreen.
+- **M4** on-TV install (`ca.ayesh.prayertimes_0.1.0_arm.ipk`), OSK text editing verification, pointer/remote polish.
+
+## Preview tool
+
+`app/src/bin/preview.rs` (host-only, not built for armv7) opens an EGL pbuffer
+through Mesa's surfaceless/llvmpipe stack, feeds the same `Renderer` with the
+app's real drawing code and a live/cached `prayer-core` snapshot, and writes a
+PNG. `Renderer::new_with(loader, w, h)` is the seam: `Renderer::new(&GlContext)`
+delegates to it with `webos_wayland`'s `proc_address`. This validated the GLSL
+ES 1.00 shaders, the glyph atlas and the layout off-device; the TV run remains
+the final check.
+
+## Runtime details
+
+- `lib.rs` (shared with the preview tool) owns `App`/`run`; `main.rs` is the
+  thin entry point. Settings and cache live beside the binary
+  (`PRAYER_TIMES_HOME` overrides for local runs; `PRAYER_TIMES_CONFIG` selects
+  another settings file).
+- A background thread runs `prayer-core`'s `Service::refresh` (system `curl`);
+  cached snapshots show immediately at start, then a toast reports
+  fresh/stale. Periodic refresh every 15 minutes; source settings changes and
+  "Refresh now" trigger it on demand.
+- Settings rows act on Left/Right (cycle sources/methods/madhab/adjustments/
+  format) and OK (cycle source, open editor, refresh, About). The editor shows
+  the text field and calls `webos_wayland::TextInput::{show, hide,
+  set_surrounding_text}`; `TextEvent::Commit/Preedit` update the buffer,
+  hardware digits/backspace/Back also work. This path is unverified on the TV;
+  the `settings.json` file is the direct fallback.
+- Fonts: Poppins Regular/Medium/SemiBold/Bold and Amiri Regular are bundled in
+  `glass-ui` via `include_bytes!`, so the IPK ships no font files; the OFL
+  license text is packaged under `licenses/`.

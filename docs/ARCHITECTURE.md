@@ -114,6 +114,36 @@ strict clippy (`-D warnings`) and has `#![warn(missing_docs)]`.
 - `motion`: `ease_out_expo`, `Ease`, `Sheen` (0→1 progress over 0.9 s),
   `pulse`.
 
+## glass-ui render pipeline
+
+`crates/glass-ui/src/render.rs` draws every frame in immediate mode, in four
+stages:
+
+1. **Backdrop blur.** The animated background shader renders into a 480x270
+   RGBA8 framebuffer. Two rounds of separable 5-tap Gaussian ping-pong passes
+   (FBOs A/B) blur it. The framebuffer procedures are loaded separately
+   (`glGenFramebuffers`, `glBindFramebuffer`, `glFramebufferTexture2D`,
+   `glCheckFramebufferStatus`, `glDeleteFramebuffers`). If any is missing or the
+   framebuffer is incomplete, the renderer logs once and disables the blur:
+   panels then use a flat base colour.
+2. **Sharp background.** The same shader draws to the default framebuffer with
+   the aurora ribbons (domain-warped value noise), volumetric light rays from
+   top-centre, a faint dot grid with a scan band, drifting stars, vignette and
+   grain.
+3. **Glass panels.** Each `panel` samples the blurred texture at its screen
+   position. It applies a rounded-rect SDF, edge lensing (the backdrop UV is
+   bent along the SDF normal within about 44 px of the rim), chromatic dispersion
+   at the rim, a top-left specular stroke, a dim bottom-right rim, a gradient
+   border, a tint, hash grain and optional sheen and spotlight. `GlassVariant`
+   selects Glass, Deep or Focus (warm gold-rimmed pill with stronger lensing).
+4. **Text.** Fontdue glyphs are drawn from the atlas. `text_gradient` and
+   `text_shine` add a vertical gradient and a moving glint.
+
+Motion helpers: `motion::Glide` (eased position that survives frames, used for
+the Settings focus pill), `Sheen`, `FadeUp`, `pulse`. Every GL entry point is
+resolved through the `Renderer::new_with` loader. The shaders are GLSL ES 1.00
+(no `texelFetch`, no integer ops, no float render targets).
+
 ## `prayer-core` contract
 
 - `model`: `PrayerTimes` (fajr, sunrise, dhuhr, asr, sunset, maghrib, isha,

@@ -59,25 +59,27 @@ Mali, no `xdg-shell`, no Vulkan, no X11):
 
 `glass-ui` stays small and dependency-light because the platform is exactly
 one renderer target: a single GLES2 2D renderer (rounded rectangles, gradients,
-glass panels, glyph atlas text, aurora background, sheen/spotlight) plus a
+glass panels, glyph atlas text, ember background, sheen/spotlight) plus a
 retained-mode component layer and remote-key focus model. Fonts:
 `fontdue` rasterisation into a texture atlas; bundled OFL fonts.
 
 ## Liquid-glass theme (from `../ayesh-solid/src/App.css`)
 
-Tokens mirrored from ayesh-solid, on the prayer app's deep-navy canvas:
+OLED obsidian theme. The base is `#000000` so OLED pixels stay off over most
+of the screen; surfaces are neutral smoked glass, text is warm white, and gold
+is the only accent. Tokens are defined in `crates/glass-ui/src/theme.rs`:
 
 | Token | Value |
 | --- | --- |
-| Canvas | `#0a0a0a` base; app blends a deep navy radial (`#071628` → `#0a0a0a`) |
-| Aurora bands | three soft radial blobs, blurred: cyan `rgba(56,189,248,.24)`, amber `rgba(251,146,60,.18)`, violet `rgba(167,139,250,.18)`; slow sway (26/32/38 s) |
-| `.glass` | fill `rgba(255,255,255,.06)`, 1 px border `rgba(255,255,255,.12)`, inset top highlight `rgba(255,255,255,.10)`, shadow `0 12px 40px rgba(0,0,0,.35)` |
-| `.glass-deep` | fill `rgba(10,10,10,.55)`, border `rgba(255,255,255,.14)`, inset highlight `.12`, shadow `0 24px 80px rgba(0,0,0,.6)` |
-| `.glass-sheen` | diagonal white sheen (`transparent 30% → white/9% 45% → transparent 60%`) sweeping on focus/hover, 0.9 s `cubic-bezier(.22,1,.36,1)` |
-| `.spotlight` | radial `240 px` white/9% at the focused element's pointer/local position |
-| Focus ring | 2 px `#f4d982` (brand gold) outer ring + glow |
-| Motion | fade-up 0.7 s, dialog-in 0.35 s, drift 7 s, easing `cubic-bezier(.22,1,.36,1)` |
-| Accent | brand gold `#d4a843` / `#f4d982`, navy ink `#071628` |
+| Canvas | `#000000`, pure black |
+| Ember | warm gold `#d8b56a` at 7.5% alpha, one soft glow behind the hero; breathes slowly |
+| `.glass` | fill `#101012` at 58%, 1 px border white 15%, inset top highlight white 30%, shadow offset 6 px, blur 20 px, black 45% |
+| `.glass-deep` | fill `#060607` at 72%, border white 13%, inset highlight white 22%, shadow offset 10 px, blur 32 px, black 50% |
+| Focus glass | warm-dark `#17120a` at 62%, gold `#efd08a` hairline rim at 85%, no drop shadow |
+| Sheen / spotlight | white 5% / 5%, kept for the focus pill |
+| Focus ring | `#efd08a` (light gold) |
+| Accent | gold `#d8b56a`, light gold `#efd08a`, near-black ink `#0b0b0c` |
+| Text | warm white `#f5f2ea`; muted at 56% |
 
 ## `glass-ui` contract
 
@@ -91,7 +93,7 @@ strict clippy (`-D warnings`) and has `#![warn(missing_docs)]`.
   - `new(gl: &webos_wayland::GlContext, width: i32, height: i32) -> Result<Self, String>`
   - `resize(&mut self, width, height)`
   - `begin_frame(&mut self, time_secs: f32)` — clears and draws the animated
-    aurora/navy backdrop.
+    black canvas with a warm ember.
   - `panel(&mut self, rect, radius, style: PanelStyle)` — glass/deep glass
     panels: translucent fill, border, top inset highlight, soft shadow, optional
     sheen offset and spotlight position.
@@ -103,8 +105,9 @@ strict clippy (`-D warnings`) and has `#![warn(missing_docs)]`.
   - `finish_frame(&mut self)` (draws batched geometry; the app calls
     `GlContext::swap_buffers`).
   - All GL function pointers loaded via `gl.proc_address(name)`.
-- `text`: fontdue atlas with bundled fonts (Poppins Regular/Medium/SemiBold/
-  Bold, Amiri Regular for Arabic), `TextStyle { size, weight }`.
+- `text`: fontdue atlas with bundled fonts (Barlow Regular/Medium/SemiBold/
+  Bold, Amiri Regular for Arabic), `TextStyle { size, weight, tracking, tabular }`
+  (`tracking` is letter-spacing; `tabular` gives digits a fixed advance).
 - `input`: `NavKey { Up, Down, Left, Right, Ok, Back, Other }`,
   `NavKey::from_remote(webos_wayland::RemoteKey)`, and `FocusList` (index +
   len, `handle(NavKey) -> ListAction { Moved, Activated, Cancelled, None }`,
@@ -126,16 +129,19 @@ stages:
    `glCheckFramebufferStatus`, `glDeleteFramebuffers`). If any is missing or the
    framebuffer is incomplete, the renderer logs once and disables the blur:
    panels then use a flat base colour.
-2. **Sharp background.** The same shader draws to the default framebuffer with
-   the aurora ribbons (domain-warped value noise), volumetric light rays from
-   top-centre, a faint dot grid with a scan band, drifting stars, vignette and
-   grain.
+2. **Sharp background.** The same shader draws to the default framebuffer as a
+   pure black canvas with one dim warm ember behind the hero, very faint dust
+   motes and fine grain. There are no coloured bands or rays, so large areas
+   stay black.
 3. **Glass panels.** Each `panel` samples the blurred texture at its screen
    position. It applies a rounded-rect SDF, edge lensing (the backdrop UV is
-   bent along the SDF normal within about 44 px of the rim), chromatic dispersion
-   at the rim, a top-left specular stroke, a dim bottom-right rim, a gradient
-   border, a tint, hash grain and optional sheen and spotlight. `GlassVariant`
-   selects Glass, Deep or Focus (warm gold-rimmed pill with stronger lensing).
+   bent along the SDF normal within about 44 px of the rim), a whisper of warm
+   edge tint instead of rainbow dispersion, a top-left specular stroke, a dim
+   bottom-right rim, a gradient border, a smoked tint, hash grain and optional
+   sheen and spotlight. Each frame keeps destination alpha at 1 (separate blend
+   for colour and alpha), so translucent shadows cannot make the frame
+   see-through. `GlassVariant` selects Glass, Deep or Focus (warm-dark glass with
+   a gold hairline rim).
 4. **Text.** Fontdue glyphs are drawn from the atlas. `text_gradient` and
    `text_shine` add a vertical gradient and a moving glint.
 
@@ -145,9 +151,9 @@ resolved through the `Renderer::new_with` loader. The shaders are GLSL ES 1.00
 (no `texelFetch`, no integer ops, no float render targets).
 
 The visual language borrows ideas from React Bits (reactbits.dev, MIT):
-Glass Surface / Fluid Glass (blurred, refracting backdrop with rim dispersion),
-Aurora, Light Rays, Dot Grid/Grid Scan and Particles for the background, and
-Glare Hover / Shiny Text for the sheen; all effects are reimplemented natively
+Glass Surface / Fluid Glass (blurred, refracting backdrop with rim lensing),
+Particles for the background (dust motes), and Glare Hover / Shiny Text for the
+sheen; all effects are reimplemented natively
 in GLSL as no web/JS code is shipped.
 
 ## `prayer-core` contract
@@ -234,6 +240,6 @@ the final check.
   set_surrounding_text}`; `TextEvent::Commit/Preedit` update the buffer,
   hardware digits/backspace/Back also work. This path is unverified on the TV;
   the `settings.json` file is the direct fallback.
-- Fonts: Poppins Regular/Medium/SemiBold/Bold and Amiri Regular are bundled in
+- Fonts: Barlow Regular/Medium/SemiBold/Bold and Amiri Regular are bundled in
   `glass-ui` via `include_bytes!`, so the IPK ships no font files; the OFL
   license text is packaged under `licenses/`.

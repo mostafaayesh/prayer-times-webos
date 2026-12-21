@@ -3,7 +3,7 @@
 Native Rust prayer-times app for LG webOS TVs, built on
 [`webos-wayland`](https://github.com/mostafaayesh/webos-wayland) (direct Wayland,
 EGL/GLES2, remote input, OSK — no SDL). Pure Rust end to end, with a
-liquid-glass interface modelled on the glass surfaces, aurora backdrop, sheen
+OLED-first liquid-glass interface (black canvas, smoked glass, gold accent) modelled on the glass surfaces, sheen
 and spotlight of [ayesh-solid](../ayesh-solid).
 
 ## What it shows
@@ -33,7 +33,7 @@ Nothing is hard-wired to one provider:
 
 | Path | Crate | Role |
 | --- | --- | --- |
-| `crates/glass-ui` | `glass-ui` | Reusable liquid-glass component library: GLES2 renderer, text atlas, theme tokens, aurora/sheen/spotlight, widgets and remote-key navigation |
+| `crates/glass-ui` | `glass-ui` | Reusable liquid-glass component library: GLES2 renderer, text atlas, theme tokens, ember/sheen/spotlight, widgets and remote-key navigation |
 | `crates/prayer-core` | `prayer-core` | Prayer/iqamah models, configurable sources, HTTP + cache, schedule/countdown logic, local calculation |
 | `app` | `prayer-times` | The webOS TV app: screens, input, refresh loop, IPK metadata |
 
@@ -66,8 +66,8 @@ then `cargo run -p xtask -- ipk` writes
 ## Status
 
 - `glass-ui`: multi-pass liquid-glass renderer (blurred backdrop FBO, edge
-  refraction/dispersion, specular rims, grain; aurora ribbons, light rays, dot
-  grid scan, stars), gradient/shine text, gliding focus pill, fonts/atlas,
+  refraction, specular rims, grain; warm ember, dust motes), gradient/shine
+  text, gliding focus pill, Barlow fonts and atlas,
   widgets, focus nav — host-tested and validated through the offscreen preview.
 - `prayer-core`: models, configurable sources, cache, local calculation, countdown — 48 tests green.
 - `prayer-times` app: liquid-glass Home, Settings (sources, methods, custom URLs, adjustments, timezone, format), About; armv7 IPK built by CI. On-TV verification of the v2 renderer and on-screen-keyboard editing is pending.

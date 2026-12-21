@@ -11,7 +11,7 @@ use glass_ui::render::{GlassVariant, PanelStyle, Renderer, DESIGN_WIDTH};
 use glass_ui::text::TextStyle;
 use glass_ui::theme::{
     Color, Theme, RADIUS_LG, RADIUS_MD, RADIUS_SM, TYPE_BODY, TYPE_CAPTION, TYPE_DISPLAY,
-    TYPE_LABEL, TYPE_TITLE,
+    TYPE_EYEBROW, TYPE_LABEL, TYPE_TITLE,
 };
 use glass_ui::widgets::{self, key_hint, toast};
 use glass_ui::Weight;
@@ -31,11 +31,11 @@ const ROW_TOP: f32 = 150.0;
 const ROW_STEP: f32 = 52.0;
 const ROW_H: f32 = 44.0;
 
-const TYPE_NAME: TextStyle = TextStyle::new(30.0, Weight::SemiBold);
-const TYPE_TIME: TextStyle = TextStyle::new(30.0, Weight::Medium);
-const TYPE_IQAMAH: TextStyle = TextStyle::new(42.0, Weight::SemiBold);
-const TYPE_PRAYER_NAME: TextStyle = TextStyle::new(76.0, Weight::SemiBold);
-const TYPE_COUNTDOWN: TextStyle = TextStyle::new(96.0, Weight::Bold);
+const TYPE_NAME: TextStyle = TextStyle::new(34.0, Weight::SemiBold);
+const TYPE_TIME: TextStyle = TextStyle::new(40.0, Weight::Medium).with_tabular_digits();
+const TYPE_IQAMAH: TextStyle = TextStyle::new(46.0, Weight::SemiBold).with_tabular_digits();
+const TYPE_PRAYER_NAME: TextStyle = TextStyle::new(84.0, Weight::SemiBold);
+const TYPE_COUNTDOWN: TextStyle = TextStyle::new(112.0, Weight::SemiBold).with_tabular_digits();
 
 thread_local! {
     /// Glide of the Settings focus pill, kept between frames.
@@ -141,9 +141,9 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
         r.fill_rounded(dot, 5.0, theme.accent_light);
         r.text(
             inner.x + 22.0,
-            inner.y + 2.0,
+            inner.y + 4.0,
             "NEXT PRAYER",
-            &TYPE_LABEL,
+            &TYPE_EYEBROW,
             theme.accent_light,
         );
         r.text_shine(
@@ -152,7 +152,7 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
             next.prayer.name(),
             &TYPE_PRAYER_NAME,
             theme.text,
-            (glint_x(time_secs, 9.0, 3.0), 0.45),
+            (glint_x(time_secs, 9.0, 3.0), 0.3),
         );
         let entry = schedule.entry(next.prayer);
         let detail = match next.kind {
@@ -176,7 +176,7 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
         let (cw, ch) = r.measure_text(&countdown, &TYPE_COUNTDOWN);
         let cx = inner.right() - cw;
         let cy = inner.y + 10.0;
-        let bloom = 0.09 + 0.04 * pulse(time_secs, 0.5);
+        let bloom = 0.05 + 0.02 * pulse(time_secs, 0.5);
         r.glow(
             Rect::new(cx - 24.0, cy + 10.0, cw + 48.0, ch - 20.0),
             40.0,
@@ -207,7 +207,7 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
             r.fill_rounded(track, 3.0, theme.text.with_alpha(0.10));
             if fraction > 0.005 {
                 let fill = Rect::new(track.x, track.y, track.w * fraction, track.h);
-                r.glow(fill.inflate(4.0), 5.0, theme.accent.with_alpha(0.5), 10.0);
+                r.glow(fill.inflate(4.0), 5.0, theme.accent.with_alpha(0.25), 10.0);
                 r.fill_rounded(fill, 3.0, theme.accent_light);
             }
         }
@@ -221,7 +221,7 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
     }
 
     // Six prayer tiles: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha. The upcoming one
-    // is a warm Focus glass that lifts above the row with a gold rim.
+    // is a warm Focus glass that lifts above the row with a gold hairline rim.
     let count = schedule.entries.len() as f32;
     let card_w = (WIDTH - CARD_GAP * (count - 1.0)) / count;
     let card_y = 482.0;
@@ -241,8 +241,8 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
             r.glow(
                 rect.inflate(8.0),
                 RADIUS_MD + 8.0,
-                theme.accent.with_alpha(0.20),
-                28.0,
+                theme.accent.with_alpha(0.08),
+                36.0,
             );
         }
         r.panel(
@@ -264,7 +264,7 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
             theme.text
         };
         r.text_centered(
-            Rect::new(rect.x, rect.y + 18.0, rect.w, 46.0),
+            Rect::new(rect.x, rect.y + 26.0, rect.w, 44.0),
             entry.prayer.name(),
             &TYPE_NAME,
             name_color,
@@ -275,29 +275,38 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
             "ATHAN"
         };
         r.text_centered(
-            Rect::new(rect.x, rect.y + 82.0, rect.w, 22.0),
+            Rect::new(rect.x, rect.y + 92.0, rect.w, 22.0),
             athan_label,
-            &TYPE_CAPTION,
+            &TYPE_EYEBROW,
             theme.text_muted,
         );
         r.text_centered(
-            Rect::new(rect.x, rect.y + 104.0, rect.w, 40.0),
+            Rect::new(rect.x, rect.y + 116.0, rect.w, 48.0),
             &fmt_time(entry.athan, use_24h),
             &TYPE_TIME,
             theme.text,
         );
+        r.fill_rect(
+            Rect::new(rect.x + 28.0, rect.y + 180.0, rect.w - 56.0, 1.0),
+            theme.text.with_alpha(0.10),
+        );
         if let Some(iqamah) = entry.iqamah {
             r.text_centered(
-                Rect::new(rect.x, rect.y + 168.0, rect.w, 22.0),
+                Rect::new(rect.x, rect.y + 204.0, rect.w, 22.0),
                 "IQAMAH",
-                &TYPE_CAPTION,
-                theme.accent_light,
+                &TYPE_EYEBROW,
+                theme.text_muted,
             );
+            let value_color = if highlight {
+                theme.accent_light
+            } else {
+                theme.text
+            };
             r.text_centered(
-                Rect::new(rect.x, rect.y + 192.0, rect.w, 56.0),
+                Rect::new(rect.x, rect.y + 228.0, rect.w, 56.0),
                 &iqamah.format(use_24h),
                 &TYPE_IQAMAH,
-                theme.accent_light,
+                value_color,
             );
         }
     }
@@ -318,16 +327,16 @@ fn draw_home(r: &mut Renderer, app: &App, now: DateTime<Tz>, time_secs: f32) {
             jumuah.inflate(1.0),
             RADIUS_MD + 1.0,
             1.5,
-            theme.accent.with_alpha(0.55),
+            theme.accent.with_alpha(0.4),
         );
     }
     let jm = Rect::new(
         jumuah.x + 32.0,
-        jumuah.y + 16.0,
+        jumuah.y + 22.0,
         jumuah.w - 64.0,
-        jumuah.h - 32.0,
+        jumuah.h - 40.0,
     );
-    r.text(jm.x, jm.y, "JUMU'AH", &TYPE_LABEL, theme.accent_light);
+    r.text(jm.x, jm.y, "JUMU'AH", &TYPE_EYEBROW, theme.accent_light);
     let first = session_text(&schedule.jummah.first, use_24h);
     let second = session_text(&schedule.jummah.second, use_24h);
     r.text(
@@ -464,7 +473,7 @@ fn draw_settings(r: &mut Renderer, app: &App, time_secs: f32) {
     r.glow(
         pill.inflate(6.0),
         RADIUS_SM + 6.0,
-        theme.accent.with_alpha(0.16),
+        theme.accent.with_alpha(0.06),
         14.0,
     );
     r.panel(
@@ -529,7 +538,7 @@ fn draw_editor(r: &mut Renderer, theme: &Theme, row: Row, buffer: &str, preedit:
         inner.x,
         inner.y,
         &format!("EDIT · {}", row.label().to_uppercase()),
-        &TYPE_CAPTION,
+        &TYPE_EYEBROW,
         theme.accent_light,
     );
     let field_rect = Rect::new(inner.x, inner.y + 42.0, inner.w, 46.0);
@@ -646,13 +655,7 @@ fn draw_about(r: &mut Renderer) {
             },
         );
         let inner = panel.inset(40.0);
-        r.text(
-            inner.x,
-            inner.y - 6.0,
-            title,
-            &TYPE_LABEL,
-            theme.accent_light,
-        );
+        r.text(inner.x, inner.y, title, &TYPE_EYEBROW, theme.accent_light);
         let mut row_y = inner.y + 40.0;
         for (label, text) in lines {
             r.text(inner.x, row_y + 4.0, label, &TYPE_LABEL, theme.text_muted);
@@ -697,7 +700,7 @@ fn chip(r: &mut Renderer, theme: &Theme, right: f32, y: f32, text: &str) {
             spotlight: None,
         },
     );
-    r.text_centered(rect, text, &TYPE_CAPTION, theme.accent_light);
+    r.text_centered(rect, text, &TYPE_CAPTION, theme.text_muted);
 }
 
 /// Horizontal position of a glint that sweeps across the screen once per `period`

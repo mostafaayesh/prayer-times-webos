@@ -31,19 +31,41 @@ pub enum Weight {
     Bold,
 }
 
-/// Size and weight of a run of text, in design pixels.
+/// Size, weight and spacing of a run of text, in design pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     /// Em size in design pixels.
     pub size: f32,
     /// Font weight.
     pub weight: Weight,
+    /// Extra advance added after every glyph, in design pixels (letter-spacing).
+    pub tracking: f32,
+    /// Give digits one shared advance so changing numbers do not shift the text.
+    pub tabular: bool,
 }
 
 impl TextStyle {
-    /// Style with the given size and weight.
+    /// Style with the given size and weight, no tracking and proportional digits.
     pub const fn new(size: f32, weight: Weight) -> Self {
-        Self { size, weight }
+        Self {
+            size,
+            weight,
+            tracking: 0.0,
+            tabular: false,
+        }
+    }
+
+    /// The same style with `tracking` design pixels of letter-spacing.
+    pub const fn with_tracking(self, tracking: f32) -> Self {
+        Self { tracking, ..self }
+    }
+
+    /// The same style with tabular (fixed-advance) digits.
+    pub const fn with_tabular_digits(self) -> Self {
+        Self {
+            tabular: true,
+            ..self
+        }
     }
 }
 
@@ -123,11 +145,16 @@ impl Fonts {
         }
     }
 
-    /// Lay out `text` on one baseline, applying per-face kerning.
+    /// Lay out `text` on one baseline, applying per-face kerning, the style's
+    /// tracking and, when enabled, tabular digits.
     pub fn layout(&self, text: &str, style: &TextStyle) -> Layout {
         let mut glyphs = Vec::with_capacity(text.len());
         let mut pen = 0.0_f32;
         let mut previous: Option<(usize, u16)> = None;
+        let digit_cell = style
+            .tabular
+            .then(|| self.digit_advance(style))
+            .unwrap_or(0.0);
         for c in text.chars() {
             let (face, index) = self.glyph_face(style.weight, c);
             if let Some((_, prev_index)) = previous.filter(|(f, _)| *f == face) {
@@ -135,17 +162,30 @@ impl Fonts {
                     .horizontal_kern_indexed(prev_index, index, style.size)
                     .unwrap_or(0.0);
             }
-            glyphs.push(PlacedGlyph {
-                face,
-                index,
-                x: pen,
-            });
-            pen += self.faces[face]
+            let advance = self.faces[face]
                 .metrics_indexed(index, style.size)
                 .advance_width;
+            let (x, step) = if style.tabular && c.is_ascii_digit() {
+                (pen + (digit_cell - advance) * 0.5, digit_cell)
+            } else {
+                (pen, advance)
+            };
+            glyphs.push(PlacedGlyph { face, index, x });
+            pen += step + style.tracking;
             previous = Some((face, index));
         }
+        if !glyphs.is_empty() {
+            pen -= style.tracking;
+        }
         Layout { glyphs, width: pen }
+    }
+
+    /// Advance of a digit cell for tabular figures: the advance of `0`.
+    fn digit_advance(&self, style: &TextStyle) -> f32 {
+        let (face, index) = self.glyph_face(style.weight, '0');
+        self.faces[face]
+            .metrics_indexed(index, style.size)
+            .advance_width
     }
 
     /// Distance from the top of a line to its baseline.
@@ -395,6 +435,27 @@ mod tests {
         assert_eq!(layout.glyphs[0].x, 0.0);
         assert!(layout.glyphs[1].x > layout.glyphs[0].x);
         assert!(layout.width > layout.glyphs[2].x);
+    }
+
+    #[test]
+    fn tracking_widens_each_gap_but_not_the_end() {
+        let fonts = fonts();
+        let plain = TextStyle::new(20.0, Weight::Medium);
+        let spaced = plain.with_tracking(4.0);
+        let (base, _) = fonts.measure("ATHAN", &plain);
+        let (wide, _) = fonts.measure("ATHAN", &spaced);
+        assert!((wide - base - 4.0 * 4.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn tabular_digits_share_one_advance() {
+        let fonts = fonts();
+        let style = TextStyle::new(112.0, Weight::SemiBold).with_tabular_digits();
+        let (ones, _) = fonts.measure("1111", &style);
+        let (eights, _) = fonts.measure("8888", &style);
+        assert!((ones - eights).abs() < 0.01);
+        let prop = TextStyle::new(112.0, Weight::SemiBold);
+        assert!(fonts.measure("8", &prop).0 > 0.0);
     }
 
     #[test]

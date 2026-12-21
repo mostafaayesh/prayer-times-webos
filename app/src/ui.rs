@@ -617,7 +617,7 @@ fn draw_about(r: &mut Renderer) {
                     "Interface",
                     "glass-ui — liquid-glass renderer, blurred backdrop, components and motion",
                 ),
-                ("Fonts", "Poppins and Amiri — SIL Open Font License 1.1"),
+                ("Fonts", "Barlow and Amiri — SIL Open Font License 1.1"),
                 (
                     "License",
                     "MIT — data fetched at runtime from the sources above",

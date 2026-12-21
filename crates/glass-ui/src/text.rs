@@ -8,26 +8,26 @@ use std::collections::HashMap;
 
 use fontdue::{Font, FontSettings};
 
-const FONT_REGULAR: &[u8] = include_bytes!("../assets/fonts/Poppins-Regular.ttf");
-const FONT_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Poppins-Medium.ttf");
-const FONT_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Poppins-SemiBold.ttf");
-const FONT_BOLD: &[u8] = include_bytes!("../assets/fonts/Poppins-Bold.ttf");
+const FONT_REGULAR: &[u8] = include_bytes!("../assets/fonts/Barlow-Regular.ttf");
+const FONT_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Barlow-Medium.ttf");
+const FONT_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Barlow-SemiBold.ttf");
+const FONT_BOLD: &[u8] = include_bytes!("../assets/fonts/Barlow-Bold.ttf");
 const FONT_ARABIC: &[u8] = include_bytes!("../assets/fonts/Amiri-Regular.ttf");
 
 /// Index of the Arabic fallback face inside [`Fonts`].
 const FACE_ARABIC: usize = 4;
 
-/// Font weight; each one maps to a bundled Poppins face.
+/// Font weight; each one maps to a bundled Barlow face.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Weight {
-    /// Poppins Regular (400).
+    /// Barlow Regular (400).
     #[default]
     Regular,
-    /// Poppins Medium (500).
+    /// Barlow Medium (500).
     Medium,
-    /// Poppins SemiBold (600).
+    /// Barlow SemiBold (600).
     SemiBold,
-    /// Poppins Bold (700).
+    /// Barlow Bold (700).
     Bold,
 }
 
@@ -82,7 +82,7 @@ pub struct Bitmap {
     pub pixels: Vec<u8>,
 }
 
-/// The bundled faces: Poppins Regular, Medium, SemiBold and Bold, plus Amiri for Arabic.
+/// The bundled faces: Barlow Regular, Medium, SemiBold and Bold, plus Amiri for Arabic.
 pub struct Fonts {
     faces: Vec<Font>,
 }
@@ -107,8 +107,8 @@ impl Fonts {
         Ok(Self { faces })
     }
 
-    /// Face and glyph index for `c`. Characters missing from the Poppins face fall
-    /// back to Amiri; if neither has them, the Poppins `.notdef` glyph is returned.
+    /// Face and glyph index for `c`. Characters missing from the Barlow face fall
+    /// back to Amiri; if neither has them, the Barlow `.notdef` glyph is returned.
     pub fn glyph_face(&self, weight: Weight, c: char) -> (usize, u16) {
         let primary = weight_face(weight);
         let index = self.faces[primary].lookup_glyph_index(c);

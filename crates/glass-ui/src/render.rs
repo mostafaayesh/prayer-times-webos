@@ -11,8 +11,8 @@
 //!    framebuffer objects, RGBA8 targets).
 //! 2. The sharp backdrop is drawn to the default framebuffer.
 //! 3. Glass panels sample the blurred backdrop through a rounded-rect SDF, bend it
-//!    at the rim (lensing with chromatic dispersion), and add specular strokes,
-//!    a tint, grain and an optional sheen and spotlight.
+//!    at the rim (a whisper of dispersion), and add specular strokes, a smoked
+//!    tint, grain and an optional sheen and spotlight.
 //!
 //! If the framebuffer procedures are missing or the framebuffer is incomplete, the
 //! blur is disabled once and panels fall back to a flat base colour.
@@ -20,7 +20,6 @@
 //! The shaders are GLSL ES 1.00 (`#version 100`): no `texelFetch`, no integer
 //! operations, no float render targets.
 
-use std::f32::consts::TAU;
 use std::ffi::{c_void, CString};
 use std::mem;
 use std::ptr;
@@ -29,7 +28,7 @@ use webos_wayland::GlContext;
 
 use crate::geometry::Rect;
 use crate::text::{Fonts, Glyph, GlyphCache, TextStyle, Upload};
-use crate::theme::{Color, Shadow, Theme, AURORA_PERIODS, SPOTLIGHT_RADIUS};
+use crate::theme::{Color, Shadow, Theme, SPOTLIGHT_RADIUS};
 
 /// Logical width of the design space.
 pub const DESIGN_WIDTH: f32 = 1920.0;
@@ -68,6 +67,7 @@ const GL_ALPHA: u32 = 0x1906;
 const GL_RGBA: u32 = 0x1908;
 const GL_UNPACK_ALIGNMENT: u32 = 0x0CF5;
 const GL_BLEND: u32 = 0x0BE2;
+const GL_ONE: u32 = 0x0001;
 const GL_SRC_ALPHA: u32 = 0x0302;
 const GL_ONE_MINUS_SRC_ALPHA: u32 = 0x0303;
 const GL_COLOR_BUFFER_BIT: u32 = 0x4000;
@@ -79,6 +79,7 @@ pub(crate) type Vertex = [f32; 4];
 
 type GlU32 = unsafe extern "C" fn(u32);
 type GlU32x2 = unsafe extern "C" fn(u32, u32);
+type GlBlendFuncSeparate = unsafe extern "C" fn(u32, u32, u32, u32);
 type GlCreateShader = unsafe extern "C" fn(u32) -> u32;
 type GlCreateProgram = unsafe extern "C" fn() -> u32;
 type GlShaderSource = unsafe extern "C" fn(u32, i32, *const *const u8, *const i32);
@@ -154,7 +155,7 @@ gl_table! {
     active_texture: GlU32 = "glActiveTexture",
     pixel_storei: GlPixelStorei = "glPixelStorei",
     enable: GlU32 = "glEnable",
-    blend_func: GlU32x2 = "glBlendFunc",
+    blend_func_separate: GlBlendFuncSeparate = "glBlendFuncSeparate",
     viewport: GlViewport = "glViewport",
     clear_color: GlClearColor = "glClearColor",
     clear: GlU32 = "glClear",
@@ -303,9 +304,9 @@ void main() {
     float lens = rim * rim * u_glass.x;
     vec2 disp = n * lens;
     vec3 bd = vec3(
-        backdrop(v_pos + disp * 1.05).r,
+        backdrop(v_pos + disp * 1.02).r,
         backdrop(v_pos + disp).g,
-        backdrop(v_pos + disp * 0.95).b
+        backdrop(v_pos + disp * 0.98).b
     );
 
     float lum = dot(bd, vec3(0.2126, 0.7152, 0.0722));
@@ -316,10 +317,9 @@ void main() {
     float lit = dot(n, light);
     float catch_light = 0.5 + 0.5 * lit;
     float rim_band = 1.0 - smoothstep(0.0, 16.0, inside);
-    col += vec3(1.0) * rim_band * (0.04 + 0.14 * catch_light) * u_glass.w;
+    col += vec3(1.0) * rim_band * (0.02 + 0.07 * catch_light) * u_glass.w;
     col *= 1.0 - 0.16 * rim_band * (1.0 - catch_light) * u_glass.w;
-    vec3 prism = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + lit * 0.4));
-    col += prism * rim_band * 0.05 * u_glass.w;
+    col += vec3(1.0, 0.94, 0.82) * rim_band * 0.015 * u_glass.w;
     float stroke = (1.0 - smoothstep(0.0, 2.0, inside)) * pow(max(lit, 0.0), 2.0);
     col = mix(col, vec3(1.0), stroke * u_highlight);
 
@@ -330,13 +330,13 @@ void main() {
         float s = (v_pos.x - u_rect.x) / u_rect.z * 0.6 + (v_pos.y - u_rect.y) / u_rect.w * 0.4;
         float c = mix(-0.35, 1.35, u_sheen);
         float band = 1.0 - smoothstep(0.0, 0.16, abs(s - c));
-        col = mix(col, vec3(1.0), 0.10 * band);
+        col = mix(col, vec3(1.0), 0.06 * band);
     }
     if (u_spot.z > 0.0) {
         float g = 1.0 - smoothstep(0.0, u_spot.z, length(v_pos - u_spot.xy));
-        col = mix(col, vec3(1.0), 0.08 * g);
+        col = mix(col, vec3(1.0), 0.05 * g);
     }
-    col += (hash12(gl_FragCoord.xy) - 0.5) * 0.035;
+    col += (hash12(gl_FragCoord.xy) - 0.5) * 0.02;
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), cover * u_alpha);
 }
 "#;
@@ -345,13 +345,8 @@ const BACKGROUND_FRAGMENT: &str = r#"
 uniform vec2 u_design;
 uniform float u_time;
 uniform float u_grain;
-uniform vec4 u_navy;
 uniform vec4 u_canvas;
-uniform vec4 u_cyan;
-uniform vec4 u_amber;
-uniform vec4 u_violet;
-uniform vec4 u_gold;
-uniform vec3 u_speed;
+uniform vec4 u_ember;
 varying vec2 v_pos;
 
 vec2 hash22(vec2 p) {
@@ -360,82 +355,29 @@ vec2 hash22(vec2 p) {
     return fract((p3.xx + p3.yz) * p3.zy);
 }
 
-float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    float a = hash12(i);
-    float b = hash12(i + vec2(1.0, 0.0));
-    float c = hash12(i + vec2(0.0, 1.0));
-    float d = hash12(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 3; i++) {
-        v += a * vnoise(p);
-        p = p * 2.03 + vec2(17.1, 9.2);
-        a *= 0.5;
-    }
-    return v;
-}
-
 void main() {
     vec2 p = v_pos;
     vec2 uv = p / u_design;
     float t = u_time;
 
-    float top = 1.0 - smoothstep(0.0, 0.95, length((uv - vec2(0.5, -0.1)) * vec2(0.85, 1.25)));
-    vec3 col = mix(u_canvas.rgb, u_navy.rgb, top);
+    vec3 col = u_canvas.rgb;
 
-    vec2 q = p * vec2(1.0 / 760.0, 1.0 / 520.0);
-    vec2 warp = vec2(
-        fbm(q + vec2(0.0, t * 0.012 * u_speed.x)),
-        fbm(q + vec2(4.7, 1.9) - vec2(t * 0.010 * u_speed.y, 0.0))
-    );
-    float n1 = fbm(q * 1.3 + 1.6 * warp + vec2(t * 0.008, 0.0));
-    float n2 = fbm(q * 1.1 - 1.4 * warp + vec2(-t * 0.006, 3.1));
-    float streak = 0.55 + 0.45 * vnoise(vec2(p.x / 190.0 + t * 0.03, p.y / 46.0));
+    float breathe = 0.94 + 0.06 * sin(t * 0.6);
+    float ember = exp(-pow(length((uv - vec2(0.5, 0.2)) * vec2(1.0, 1.9)) * 2.1, 2.0));
+    col += u_ember.rgb * ember * u_ember.a * breathe;
 
-    float side = smoothstep(-0.08, 0.28, uv.x) * (1.0 - smoothstep(0.78, 1.08, uv.x));
-    float cy = 0.34 + (n1 - 0.5) * 0.65;
-    float ribbon_c = exp(-pow((uv.y - cy) * 5.2, 2.0)) * streak;
-    float vy = 0.62 + (n2 - 0.5) * 0.55;
-    float ribbon_v = exp(-pow((uv.y - vy) * 4.6, 2.0)) * (0.6 + 0.4 * n2);
-    col += u_cyan.rgb * ribbon_c * u_cyan.a * side * 2.4;
-    col += u_violet.rgb * ribbon_v * u_violet.a * side * 2.2;
-    float amber = exp(-pow(length((uv - vec2(0.82, 0.8)) * vec2(1.0, 1.6)) * 2.6, 2.0));
-    col += u_amber.rgb * amber * u_amber.a * 1.8;
-
-    vec2 rel = p - vec2(960.0, -160.0);
-    float ang = atan(rel.x, rel.y);
-    float beams = 0.5 + 0.5 * sin(ang * 11.0 + sin(t * 0.11) * 1.7);
-    beams *= beams;
-    beams *= 0.6 + 0.4 * (0.5 + 0.5 * sin(ang * 23.0 - t * 0.07));
-    float fall = exp(-length(rel) / 1000.0) * (1.0 - smoothstep(0.55, 1.0, uv.y));
-    col += u_gold.rgb * beams * fall * u_gold.a * 1.6;
-
-    vec2 gp = mod(p, 64.0) - 32.0;
-    float dots = 1.0 - smoothstep(0.9, 1.7, length(gp));
-    float scan_y = mod(t * 42.0, 1300.0) - 110.0;
-    float scan = exp(-pow((p.y - scan_y) / 90.0, 2.0));
-    float grid_fade = 1.0 - smoothstep(0.2, 0.8, length((uv - vec2(0.5, 0.45)) * vec2(1.0, 1.3)));
-    col += vec3(0.75, 0.85, 1.0) * dots * grid_fade * (0.03 + 0.05 * scan);
-
-    vec2 sp = p + vec2(0.0, t * 5.0);
-    vec2 cell = floor(sp / 160.0);
+    vec2 sp = p + vec2(0.0, t * 2.0);
+    vec2 cell = floor(sp / 180.0);
     vec2 h = hash22(cell);
-    float has_star = step(0.45, hash12(cell + 19.7));
-    vec2 sc = (cell + 0.2 + 0.6 * h) * 160.0;
-    float tw = 0.5 + 0.5 * sin(t * (0.6 + 1.6 * h.x) + 6.2832 * h.y);
-    float star = has_star * (1.0 - smoothstep(0.4, 1.8, length(sp - sc))) * (0.35 + 0.65 * tw);
-    col += vec3(0.9, 0.94, 1.0) * star * 0.55;
+    float has_dust = step(0.62, hash12(cell + 19.7));
+    vec2 dc = (cell + 0.2 + 0.6 * h) * 180.0;
+    float tw = 0.6 + 0.4 * sin(t * (0.4 + 0.8 * h.x) + 6.2832 * h.y);
+    float dust = has_dust * (1.0 - smoothstep(0.5, 1.4, length(sp - dc))) * tw;
+    col += vec3(0.95, 0.92, 0.86) * dust * 0.10;
 
-    float vig = 1.0 - 0.5 * smoothstep(0.3, 1.1, length((uv - 0.5) * vec2(1.1, 1.0)));
-    col *= vig;
-    col += (hash12(gl_FragCoord.xy + fract(t) * 13.0) - 0.5) * 0.035 * u_grain;
+    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    float grain = (hash12(gl_FragCoord.xy + fract(t) * 13.0) - 0.5) * 0.02 * u_grain;
+    col += grain * smoothstep(0.004, 0.03, lum);
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 "#;
@@ -484,12 +426,13 @@ fn fragment_source(body: &str) -> String {
 /// Which glass material a panel uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GlassVariant {
-    /// Light frosted glass for cards and rows (`.glass`).
+    /// Smoked obsidian glass for cards and rows (`.glass`).
     #[default]
     Glass,
-    /// Dark, dense glass for hero and modal surfaces (`.glass-deep`).
+    /// Denser smoked glass for hero and modal surfaces (`.glass-deep`).
     Deep,
-    /// The selected-row pill: warm glass with a gold rim and stronger lensing.
+    /// Warm-dark glass with a gold hairline rim, for the upcoming card and the
+    /// selected row.
     Focus,
 }
 
@@ -521,26 +464,22 @@ fn material(variant: GlassVariant, theme: &Theme) -> Material {
             fill: theme.glass.fill,
             border: theme.glass.border,
             highlight: theme.glass.highlight.a,
-            optics: [18.0, 1.25, 1.04, 1.0],
+            optics: [18.0, 0.45, 1.0, 0.8],
             shadow: theme.glass.shadow,
         },
         GlassVariant::Deep => Material {
             fill: theme.glass_deep.fill,
             border: theme.glass_deep.border,
             highlight: theme.glass_deep.highlight.a,
-            optics: [26.0, 1.35, 1.0, 1.2],
+            optics: [26.0, 0.3, 0.9, 0.7],
             shadow: theme.glass_deep.shadow,
         },
         GlassVariant::Focus => Material {
-            fill: theme.glass.fill.with_alpha(0.12),
-            border: theme.focus.with_alpha(0.8),
-            highlight: 0.9,
-            optics: [22.0, 1.3, 1.12, 1.4],
-            shadow: Shadow {
-                offset_y: 10.0,
-                blur: 36.0,
-                color: Color::hex(0x000000).with_alpha(0.4),
-            },
+            fill: theme.glass_focus.fill,
+            border: theme.glass_focus.border,
+            highlight: theme.glass_focus.highlight.a,
+            optics: [22.0, 0.35, 1.08, 0.9],
+            shadow: theme.glass_focus.shadow,
         },
     }
 }
@@ -621,10 +560,7 @@ impl Renderer {
             &table,
             vertex,
             &fragment_source(BACKGROUND_FRAGMENT),
-            &[
-                "u_design", "u_time", "u_grain", "u_navy", "u_canvas", "u_cyan", "u_amber",
-                "u_violet", "u_gold", "u_speed",
-            ],
+            &["u_design", "u_time", "u_grain", "u_canvas", "u_ember"],
         )?;
         let sdf = link(
             &table,
@@ -698,7 +634,14 @@ impl Renderer {
                 ptr::null(),
             );
             (table.enable)(GL_BLEND);
-            (table.blend_func)(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            // Keep the destination alpha at 1: translucent shadows and glows must not
+            // make the frame see-through where they overlap the black canvas.
+            (table.blend_func_separate)(
+                GL_SRC_ALPHA,
+                GL_ONE_MINUS_SRC_ALPHA,
+                GL_ONE,
+                GL_ONE_MINUS_SRC_ALPHA,
+            );
         }
 
         Ok(Self {
@@ -752,7 +695,7 @@ impl Renderer {
     }
 
     /// Clear the frame, refresh the blurred backdrop and draw the sharp animated
-    /// backdrop. `time_secs` drives the aurora, rays, scan band and stars.
+    /// backdrop. `time_secs` drives the ember breathing and the dust motes.
     pub fn begin_frame(&mut self, time_secs: f32) {
         self.opacity = 1.0;
         if let Some(backdrop) = &self.backdrop {
@@ -951,18 +894,12 @@ impl Renderer {
 
     fn draw_background(&self, time_secs: f32, grain: f32) {
         let theme = self.theme;
-        let speed = AURORA_PERIODS.map(|period| TAU / period);
         let prog = &self.background;
         self.begin(prog);
         self.set_f(prog, "u_time", time_secs);
         self.set_f(prog, "u_grain", grain);
-        self.set_v4(prog, "u_navy", theme.navy.to_array());
         self.set_v4(prog, "u_canvas", theme.canvas.to_array());
-        self.set_v4(prog, "u_cyan", theme.aurora_cyan.to_array());
-        self.set_v4(prog, "u_amber", theme.aurora_amber.to_array());
-        self.set_v4(prog, "u_violet", theme.aurora_violet.to_array());
-        self.set_v4(prog, "u_gold", theme.focus.with_alpha(0.10).to_array());
-        self.set_v3(prog, "u_speed", speed);
+        self.set_v4(prog, "u_ember", theme.ember.to_array());
         self.submit(&quad(
             Rect::new(0.0, 0.0, DESIGN_WIDTH, DESIGN_HEIGHT),
             UV_NONE,

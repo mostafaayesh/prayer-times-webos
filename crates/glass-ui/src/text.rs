@@ -151,10 +151,11 @@ impl Fonts {
         let mut glyphs = Vec::with_capacity(text.len());
         let mut pen = 0.0_f32;
         let mut previous: Option<(usize, u16)> = None;
-        let digit_cell = style
-            .tabular
-            .then(|| self.digit_advance(style))
-            .unwrap_or(0.0);
+        let digit_cell = if style.tabular {
+            self.digit_advance(style)
+        } else {
+            0.0
+        };
         for c in text.chars() {
             let (face, index) = self.glyph_face(style.weight, c);
             if let Some((_, prev_index)) = previous.filter(|(f, _)| *f == face) {

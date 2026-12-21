@@ -74,7 +74,7 @@ pub fn pill(
     style: &TextStyle,
     color: crate::theme::Color,
 ) {
-    renderer.fill_rounded(rect, rect.h * 0.5, color.with_alpha(0.18));
+    renderer.fill_rounded(rect, rect.h * 0.5, color.with_alpha(0.12));
     renderer.text_centered(rect, label, style, color);
 }
 
@@ -103,7 +103,7 @@ pub fn key_hint(
         },
     );
     let key_rect = Rect::new(x + SPACE_LG * 0.5, y, key_w + SPACE_SM, HEIGHT);
-    renderer.text_centered(key_rect, key, &TYPE_CAPTION, theme.accent_light);
+    renderer.text_centered(key_rect, key, &TYPE_CAPTION, theme.accent);
     let action_rect = Rect::new(
         x + SPACE_LG * 0.5 + key_w + SPACE_SM,
         y,

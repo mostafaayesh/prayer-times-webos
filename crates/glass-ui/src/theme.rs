@@ -1,5 +1,6 @@
-//! Design tokens for the liquid-glass look, mirrored from ayesh-solid's `App.css`
-//! on the prayer app's deep-navy canvas (see `docs/ARCHITECTURE.md`).
+//! Design tokens for the OLED obsidian look: a pure black canvas, smoked glass
+//! surfaces, warm white text and one restrained gold accent (see
+//! `docs/ARCHITECTURE.md`).
 
 use crate::text::{TextStyle, Weight};
 
@@ -96,21 +97,21 @@ pub const DURATION_DIALOG_IN: f32 = 0.35;
 pub const DRIFT_SECS: f32 = 7.0;
 /// Duration of a focus glide between two list positions, in seconds.
 pub const DURATION_GLIDE: f32 = 0.42;
-/// Periods of the three aurora blobs (cyan, amber, violet), in seconds.
-pub const AURORA_PERIODS: [f32; 3] = [26.0, 32.0, 38.0];
 /// Control points `[x1, y1, x2, y2]` of the standard `cubic-bezier(.22,1,.36,1)` curve.
 pub const EASE_STANDARD: [f32; 4] = [0.22, 1.0, 0.36, 1.0];
 
-/// Display text: hero countdown and large numbers.
-pub const TYPE_DISPLAY: TextStyle = TextStyle::new(72.0, Weight::Bold);
+/// Display text: loading headline.
+pub const TYPE_DISPLAY: TextStyle = TextStyle::new(72.0, Weight::SemiBold);
 /// Screen titles.
-pub const TYPE_TITLE: TextStyle = TextStyle::new(40.0, Weight::SemiBold);
+pub const TYPE_TITLE: TextStyle = TextStyle::new(44.0, Weight::SemiBold);
 /// Body text and setting values.
-pub const TYPE_BODY: TextStyle = TextStyle::new(26.0, Weight::Regular);
+pub const TYPE_BODY: TextStyle = TextStyle::new(28.0, Weight::Regular);
 /// Labels and pills.
-pub const TYPE_LABEL: TextStyle = TextStyle::new(22.0, Weight::Medium);
+pub const TYPE_LABEL: TextStyle = TextStyle::new(24.0, Weight::Medium);
+/// Small uppercase eyebrows (section and card labels), letter-spaced for legibility.
+pub const TYPE_EYEBROW: TextStyle = TextStyle::new(20.0, Weight::SemiBold).with_tracking(3.0);
 /// Captions, footers and secondary metadata.
-pub const TYPE_CAPTION: TextStyle = TextStyle::new(18.0, Weight::Regular);
+pub const TYPE_CAPTION: TextStyle = TextStyle::new(21.0, Weight::Regular);
 
 /// Drop shadow of a glass surface.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,75 +140,73 @@ pub struct GlassTokens {
 /// Colour tokens for the whole app.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Theme {
-    /// Base canvas colour.
+    /// Base canvas colour: pure black, so OLED pixels stay off.
     pub canvas: Color,
-    /// Deep navy blended into the canvas at the top of the screen.
-    pub navy: Color,
-    /// Regular glass surfaces (`.glass`).
+    /// Warm gold light that sits softly behind the hero, the only backdrop tint.
+    pub ember: Color,
+    /// Regular smoked glass surfaces (cards, rows, chips).
     pub glass: GlassTokens,
-    /// Deep glass surfaces (`.glass-deep`).
+    /// Deep smoked glass surfaces (hero, lists, toasts).
     pub glass_deep: GlassTokens,
+    /// Warm-dark glass with a gold rim, for the upcoming card and the selected row.
+    pub glass_focus: GlassTokens,
     /// Diagonal sheen colour.
     pub sheen: Color,
     /// Radial spotlight colour.
     pub spotlight: Color,
-    /// Focus ring colour (brand gold).
+    /// Focus ring colour (light gold).
     pub focus: Color,
-    /// Brand accent (gold).
+    /// Brand accent (gold), used sparingly.
     pub accent: Color,
     /// Lighter brand accent.
     pub accent_light: Color,
-    /// Navy ink, used on accent fills.
+    /// Near-black ink, used on accent fills.
     pub ink: Color,
-    /// Primary text.
+    /// Primary text: warm white.
     pub text: Color,
     /// Secondary text.
     pub text_muted: Color,
-    /// Cyan aurora blob.
-    pub aurora_cyan: Color,
-    /// Amber aurora blob.
-    pub aurora_amber: Color,
-    /// Violet aurora blob.
-    pub aurora_violet: Color,
 }
 
 impl Default for Theme {
     fn default() -> Self {
-        let white = Color::hex(0xffffff);
+        let black = Color::hex(0x000000);
+        let white = Color::hex(0xf5f2ea);
+        let gold = Color::hex(0xd8b56a);
+        let shadow = |offset_y, blur, alpha| Shadow {
+            offset_y,
+            blur,
+            color: black.with_alpha(alpha),
+        };
         Self {
-            canvas: Color::hex(0x03060c),
-            navy: Color::hex(0x0a1f3c),
+            canvas: black,
+            ember: gold.with_alpha(0.075),
             glass: GlassTokens {
-                fill: white.with_alpha(0.09),
-                border: white.with_alpha(0.22),
-                highlight: white.with_alpha(0.80),
-                shadow: Shadow {
-                    offset_y: 10.0,
-                    blur: 44.0,
-                    color: Color::hex(0x000000).with_alpha(0.30),
-                },
+                fill: Color::hex(0x101012).with_alpha(0.58),
+                border: white.with_alpha(0.15),
+                highlight: white.with_alpha(0.30),
+                shadow: shadow(6.0, 20.0, 0.45),
             },
             glass_deep: GlassTokens {
-                fill: Color::hex(0x05080f).with_alpha(0.50),
-                border: white.with_alpha(0.20),
-                highlight: white.with_alpha(0.85),
-                shadow: Shadow {
-                    offset_y: 18.0,
-                    blur: 84.0,
-                    color: Color::hex(0x000000).with_alpha(0.50),
-                },
+                fill: Color::hex(0x060607).with_alpha(0.72),
+                border: white.with_alpha(0.13),
+                highlight: white.with_alpha(0.22),
+                shadow: shadow(10.0, 32.0, 0.50),
             },
-            sheen: white.with_alpha(0.10),
-            spotlight: white.with_alpha(0.08),
-            focus: Color::hex(0xf4d982),
-            accent: Color::hex(0xd4a843),
-            accent_light: Color::hex(0xf4d982),
-            ink: Color::hex(0x071628),
+            glass_focus: GlassTokens {
+                fill: Color::hex(0x17120a).with_alpha(0.62),
+                border: Color::hex(0xefd08a).with_alpha(0.85),
+                highlight: Color::hex(0xefd08a).with_alpha(0.30),
+                shadow: shadow(0.0, 0.0, 0.0),
+            },
+            sheen: white.with_alpha(0.05),
+            spotlight: white.with_alpha(0.05),
+            focus: Color::hex(0xefd08a),
+            accent: gold,
+            accent_light: Color::hex(0xefd08a),
+            ink: Color::hex(0x0b0b0c),
             text: white,
-            text_muted: white.with_alpha(0.66),
-            aurora_cyan: Color::hex(0x38bdf8).with_alpha(0.22),
-            aurora_amber: Color::hex(0xfb923c).with_alpha(0.12),
-            aurora_violet: Color::hex(0x8b7cf6).with_alpha(0.20),
+            text_muted: white.with_alpha(0.56),
         }
     }
 }
@@ -257,11 +256,12 @@ mod tests {
     #[test]
     fn default_theme_matches_tokens() {
         let t = Theme::default();
-        assert!(close(t.glass.fill.a, 0.09));
-        assert!(close(t.glass.border.a, 0.22));
-        assert!(close(t.glass_deep.fill.a, 0.50));
-        assert!(close(t.glass_deep.shadow.blur, 84.0));
-        assert_eq!(t.focus, Color::hex(0xf4d982));
+        assert!(close(t.glass.fill.a, 0.58));
+        assert!(close(t.glass.border.a, 0.15));
+        assert!(close(t.glass_deep.fill.a, 0.72));
+        assert!(close(t.glass_deep.shadow.blur, 32.0));
+        assert_eq!(t.canvas, Color::hex(0x000000));
+        assert_eq!(t.focus, Color::hex(0xefd08a));
     }
 
     #[test]
